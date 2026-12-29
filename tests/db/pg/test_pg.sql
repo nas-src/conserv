@@ -1,0 +1,101 @@
+DROP TABLE IF EXISTS conserv_test_records;
+DROP TYPE IF EXISTS conserv_user_role;
+
+CREATE TYPE conserv_user_role AS ENUM ('guest', 'user', 'admin');
+
+CREATE TABLE conserv_test_records (
+    id             UUID PRIMARY KEY,
+    email          TEXT NOT NULL UNIQUE,
+    role           conserv_user_role NOT NULL DEFAULT 'user',
+    is_active      BOOLEAN NOT NULL DEFAULT TRUE,
+    score          BIGINT NOT NULL,
+    rating         DOUBLE PRECISION NOT NULL,
+    payload        BYTEA,
+    bio            TEXT,
+    birth_date     DATE NOT NULL,
+    created_at     TIMESTAMPTZ NOT NULL,
+    meta           JSONB NOT NULL DEFAULT '{}'::jsonb,
+    allowed_scores INT8RANGE NOT NULL,
+    active_window  TSTZRANGE NOT NULL,
+    vacation_dates DATERANGE NOT NULL,
+    tags           TEXT[] NOT NULL DEFAULT '{}',
+    lucky_numbers  BIGINT[] NOT NULL DEFAULT '{}',
+    related_ids    UUID[] NOT NULL DEFAULT '{}'
+);
+
+INSERT INTO conserv_test_records (
+    id,
+    email,
+    role,
+    is_active,
+    score,
+    rating,
+    payload,
+    bio,
+    birth_date,
+    created_at,
+    meta,
+    allowed_scores,
+    active_window,
+    vacation_dates,
+    tags,
+    lucky_numbers,
+    related_ids
+) VALUES
+(
+  '01949a10-0000-7000-8000-000000000001',
+  'alice@example.com',
+  'admin',
+  TRUE,
+  100500,
+  98.75,
+  '\xDEADBEEF01020304',
+  'Lead C++23 systems engineer',
+  '1995-04-12',
+  '2026-01-15 10:30:00.123456+00',
+  '{"team": "core", "level": 5}',
+  '[0, 1000000)',
+  '["2026-01-01 00:00:00+00", "2027-01-01 00:00:00+00")',
+  '[2026-07-01, 2026-07-15)',
+  ARRAY['cpp23', 'async,fast', 'pg"core'],
+  ARRAY[7, 42, 100500],
+  ARRAY['01949a10-0000-7000-8000-000000000002', '01949a10-0000-7000-8000-000000000003']::uuid[]
+),
+(
+  '01949a10-0000-7000-8000-000000000002',
+  'bob@example.com',
+  'user',
+  FALSE,
+  -42,
+  12.5,
+  NULL,
+  NULL,
+  '2000-01-01',
+  '2026-06-20 18:45:10.000000+00',
+  '{"team": "backend", "tags": ["pg", "async"]}',
+  '[-100, 100]',
+  '["2026-06-01 09:00:00+00",)',
+  'empty',
+  ARRAY['backend'],
+  ARRAY[-10, 0, 10],
+  '{}'::uuid[]
+),
+(
+  '01949a10-0000-7000-8000-000000000003',
+  'charlie@example.com',
+  'guest',
+  TRUE,
+  0,
+  0.0,
+  '\x',
+  'Temporary guest account',
+  '1988-11-30',
+  '2026-12-25 12:00:00.500000+00',
+  '{}',
+  'empty',
+  '(, "2026-12-31 23:59:59+00"]',
+  '[2026-12-25, 2026-12-26)',
+  '{}'::text[],
+  '{}'::bigint[],
+  '{}'::uuid[]
+);

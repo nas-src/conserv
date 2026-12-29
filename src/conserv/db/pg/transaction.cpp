@@ -46,11 +46,11 @@ awaitable<std::vector<db::row>> transaction::query_raw(std::string_view sql, std
 }
 
 
-generator<db::row> transaction::stream_raw(std::string sql, std::vector<db::value> params) {
+generator<db::row*> transaction::stream_raw(std::string sql, std::vector<db::value> params) {
   ensure_active();
   auto gen = conn_->stream_unlocked(std::move(sql), std::move(params));
-  while (auto r = co_await gen.next()) {
-    co_yield std::move(*r);
+  while (auto* r = co_await gen.next()) {
+    co_yield r;
   }
 }
 

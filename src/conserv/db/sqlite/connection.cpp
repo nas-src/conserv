@@ -212,15 +212,15 @@ awaitable<std::vector<db::row>> connection::query_raw(std::string_view sql, std:
 }
 
 
-generator<db::row> connection::stream_raw(std::string sql, std::vector<db::value> params) {
+generator<db::row*> connection::stream_raw(std::string sql, std::vector<db::value> params) {
   if (!impl_) {
     throw logic_error("cannot stream on a moved-from sqlite::connection");
   }
 
   auto guard = co_await impl_->access_gate.acquire_scoped();
   auto gen = stream_unlocked(std::move(sql), std::move(params));
-  while (auto r = co_await gen.next()) {
-    co_yield std::move(*r);
+  while (auto* r = co_await gen.next()) {
+    co_yield r;
   }
 }
 
@@ -308,7 +308,7 @@ awaitable<std::vector<db::row>> connection::query_unlocked(std::string_view sql,
 }
 
 
-generator<db::row> connection::stream_unlocked(std::string sql, std::vector<db::value> params) {
+generator<db::row*> connection::stream_unlocked(std::string sql, std::vector<db::value> params) {
   auto state = impl_;
 
   struct stmt_holder {
@@ -356,10 +356,13 @@ generator<db::row> connection::stream_unlocked(std::string sql, std::vector<db::
   );
 
   constexpr std::size_t batch_size = 64;
+  std::vector<db::row> batch;
+  batch.reserve(batch_size);
+
   while (true) {
-    auto batch = co_await state->executor->submit([state, holder, col_names]() -> std::vector<db::row> {
-      std::vector<db::row> chunk;
-      chunk.reserve(batch_size);
+    batch.clear();
+
+    co_await state->executor->submit([state, holder, col_names](std::vector<db::row>& batch) {
       const int col_count = static_cast<int>(col_names->size());
 
       for (std::size_t i = 0; i < batch_size; ++i) {
@@ -376,17 +379,16 @@ generator<db::row> connection::stream_unlocked(std::string sql, std::vector<db::
         for (int c = 0; c < col_count; ++c) {
           vals.push_back(extract_column_value(holder->stmt, c));
         }
-        chunk.emplace_back(col_names, std::move(vals));
+        batch.emplace_back(col_names, std::move(vals));
       }
-      return chunk;
-    });
+    }, batch);
 
     if (batch.empty()) {
       break;
     }
 
     for (auto& r : batch) {
-      co_yield std::move(r);
+      co_yield &r;
     }
 
     if (holder->stmt == nullptr) {

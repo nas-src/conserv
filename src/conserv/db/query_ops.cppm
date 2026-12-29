@@ -96,7 +96,7 @@ public:
   /// @param args Аргументы для привязки к параметрам запроса.
   /// @return Асинхронный генератор строк `conserv::generator<row>`.
   template <typename... Args>
-  generator<row> stream(std::string sql, Args&&... args) {
+  generator<row*> stream(std::string sql, Args&&... args) {
     return self().stream_raw(std::move(sql), pack_values(std::forward<Args>(args)...));
   }
 

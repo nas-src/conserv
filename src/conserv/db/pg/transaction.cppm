@@ -46,7 +46,7 @@ private:
 
   awaitable<std::uint64_t> execute_raw(std::string_view sql, std::vector<db::value> params);
   awaitable<std::vector<db::row>> query_raw(std::string_view sql, std::vector<db::value> params);
-  generator<db::row> stream_raw(std::string sql, std::vector<db::value> params);
+  generator<db::row*> stream_raw(std::string sql, std::vector<db::value> params);
 
 private:
   std::shared_ptr<detail::connection_impl> conn_impl_;

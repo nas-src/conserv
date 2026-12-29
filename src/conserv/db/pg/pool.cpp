@@ -48,7 +48,7 @@ awaitable<std::vector<db::row>> pooled_connection::query_raw(std::string_view sq
 }
 
 
-generator<db::row> pooled_connection::stream_raw(std::string sql, std::vector<db::value> params) {
+generator<db::row*> pooled_connection::stream_raw(std::string sql, std::vector<db::value> params) {
   return conn_->stream_raw(std::move(sql), std::move(params));
 }
 

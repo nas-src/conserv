@@ -12,29 +12,61 @@ namespace conserv {
 ///
 /// Позволяет внутри одной корутины выполнять асинхронные операции (`co_await`)
 /// и по мере готовности отдавать значения потребителю через `co_yield`.
-/// Потребитель получает элементы с помощью `while (auto item = co_await gen.next())`.
+///
+/// Возвращаемый тип `next()` автоматически адаптируется под `T`:
+/// - для типов-значений `generator<U>` возвращает `awaitable<std::optional<U>>`
+///   (`std::nullopt` сигнализирует об окончании потока);
+/// - для типов-указателей `generator<U*>` возвращает плоский `awaitable<U*>`
+///   (`nullptr` сигнализирует об окончании потока, исключая двойную обёртку `std::optional<U*>`).
 ///
 /// Использует симметричную передачу управления (`symmetric transfer`) без роста стека
 /// и автоматически пробрасывает `std::stop_token` потребителя внутрь генератора.
 ///
-/// @tparam T Тип генерируемых значений (должен быть перемещаемым).
+/// @tparam T Тип генерируемых элементов (перемещаемый тип-значение или указатель `U*`).
 /// @note Тип является некопируемым, но поддерживающим перемещение (`move-only`).
+///
+/// @code
+/// // 1. Генератор значений:
+/// conserv::generator<int> numbers() {
+///   co_yield 1;
+///   co_yield 2;
+/// }
+/// while (auto item = co_await numbers().next()) {
+///   std::println("{}", *item);
+/// }
+///
+/// // 2. Генератор указателей:
+/// conserv::generator<const node*> nodes(const std::vector<node>& items) {
+///   for (const auto& n : items) {
+///     co_yield &n;
+///   }
+/// }
+/// while (const auto* ptr = co_await nodes(list).next()) {
+///   std::println("{}", ptr->id);
+/// }
+/// @endcode
 export
 template <typename T>
 class [[nodiscard]] generator {
 public:
-  using value_type = std::remove_cvref_t<T>;
+  /// @brief Признак того, что параметром шаблона `T` является тип-указатель.
+  static constexpr bool is_pointer = std::is_pointer_v<T>;
+
+  /// @brief Тип элемента, передаваемого в `co_yield`.
+  using value_type = std::conditional_t<is_pointer, T, std::remove_cvref_t<T>>;
+
+  /// @brief Тип значения, возвращаемого из `co_await next()` (`T` для указателей или `std::optional<value_type>` для значений).
+  using result_type = std::conditional_t<is_pointer, T, std::optional<value_type>>;
 
   struct promise_type : detail::stop_token_provider {
-    std::optional<value_type> current_value;
-    std::exception_ptr        exception;
-    std::coroutine_handle<>   consumer;
+    std::conditional_t<is_pointer, T, std::optional<value_type>> current_value{};
+    std::exception_ptr                                           exception;
+    std::coroutine_handle<>                                      consumer;
 
     generator get_return_object() noexcept {
       return generator(std::coroutine_handle<promise_type>::from_promise(*this));
     }
 
-    // Ленивый старт: генератор начинает выполнение только при первом вызове next()
     std::suspend_always initial_suspend() const noexcept {
       return {};
     }
@@ -58,8 +90,17 @@ public:
 
     template <typename U>
     requires std::constructible_from<value_type, U&&>
-    final_awaiter yield_value(U&& value) noexcept(std::is_nothrow_constructible_v<value_type, U&&>) {
-      current_value.emplace(std::forward<U>(value));
+    final_awaiter yield_value(U&& value)
+      noexcept(!is_pointer && std::is_nothrow_constructible_v<value_type, U&&>) {
+      if constexpr (is_pointer) {
+        T ptr = std::forward<U>(value);
+        if (ptr == nullptr) {
+          throw invalid_argument("generator<T*> cannot yield nullptr (reserved as end-of-stream sentinel)");
+        }
+        current_value = ptr;
+      } else {
+        current_value.emplace(std::forward<U>(value));
+      }
       return {};
     }
 
@@ -73,8 +114,10 @@ public:
   using handle_type = std::coroutine_handle<promise_type>;
 
 public:
+  /// @brief Создаёт пустой (завершённый) генератор.
   generator() noexcept = default;
 
+  /// @brief Конструирует генератор из дескриптора корутины.
   explicit generator(handle_type handle) noexcept
     : handle_(handle) {
   }
@@ -82,10 +125,12 @@ public:
   generator(const generator&) = delete;
   generator& operator=(const generator&) = delete;
 
+  /// @brief Конструктор перемещения.
   generator(generator&& rhs) noexcept
     : handle_(std::exchange(rhs.handle_, nullptr)) {
   }
 
+  /// @brief Оператор перемещающего присваивания (уничтожает предыдущий фрейм корутины при наличии).
   generator& operator=(generator&& rhs) noexcept {
     if (this != &rhs) {
       if (handle_) {
@@ -96,6 +141,7 @@ public:
     return *this;
   }
 
+  /// @brief Уничтожает фрейм корутины генератора, если он ещё не был завершён.
   ~generator() {
     if (handle_) {
       handle_.destroy();
@@ -108,11 +154,19 @@ public:
   }
 
   /// @brief Асинхронно запрашивает следующее значение из генератора.
-  /// @return Очередной элемент `T` либо `std::nullopt`, если генератор завершился (`co_return`).
-  /// @throws Любое исключение, выброшенное внутри тела генератора (включая `conserv::cancelled_error`).
-  awaitable<std::optional<value_type>> next() {
+  ///
+  /// Возобновляет корутину генератора до следующего `co_yield` или `co_return`.
+  /// Пробрасывает активный `std::stop_token` потребителя внутрь генератора.
+  ///
+  /// @return Очередной элемент:
+  ///         - для `generator<U>` — `std::optional<U>` (или `std::nullopt` при завершении);
+  ///         - для `generator<U*>` — указатель `U*` (или `nullptr` при завершении).
+  /// @throws conserv::cancelled_error Если запрошена остановка через `std::stop_token`.
+  /// @throws conserv::invalid_argument Если `generator<U*>` попытался отдать `nullptr` через `co_yield`.
+  /// @throws Любое другое исключение, выброшенное внутри тела генератора.
+  awaitable<result_type> next() {
     if (!handle_ || handle_.done()) {
-      co_return std::nullopt;
+      co_return result_type{};
     }
 
     auto token = co_await current_stop_token();
@@ -132,7 +186,11 @@ public:
         auto& p = gen_handle.promise();
         p.consumer = caller;
         p.stop_token = std::move(caller_token);
-        p.current_value.reset();
+        if constexpr (is_pointer) {
+          p.current_value = nullptr;
+        } else {
+          p.current_value.reset();
+        }
         return gen_handle;
       }
 
@@ -152,12 +210,16 @@ public:
     if (handle_.done()) {
       handle_.destroy();
       handle_ = nullptr;
-      co_return std::nullopt;
+      co_return result_type{};
     }
 
-    std::optional<value_type> result = std::move(p.current_value);
-    p.current_value.reset();
-    co_return result;
+    if constexpr (is_pointer) {
+      co_return std::exchange(p.current_value, nullptr);
+    } else {
+      std::optional<value_type> result = std::move(p.current_value);
+      p.current_value.reset();
+      co_return result;
+    }
   }
 
 private:

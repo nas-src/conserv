@@ -376,22 +376,22 @@ awaitable<std::vector<db::row>> connection::query_unlocked(std::string_view sql,
 }
 
 
-generator<db::row> connection::stream_raw(std::string sql, std::vector<db::value> params) {
+generator<db::row*> connection::stream_raw(std::string sql, std::vector<db::value> params) {
   if (!impl_ || impl_->broken) {
     throw logic_error("cannot stream on a closed or broken pg::connection");
   }
   auto guard = co_await impl_->access_gate.acquire_scoped();
   auto gen = stream_unlocked(std::move(sql), std::move(params));
-  while (auto r = co_await gen.next()) {
-    co_yield std::move(*r);
+  while (auto* r = co_await gen.next()) {
+    co_yield r;
   }
 }
 
 
-generator<db::row> connection::stream_unlocked(std::string sql, std::vector<db::value> params) {
+generator<db::row*> connection::stream_unlocked(std::string sql, std::vector<db::value> params) {
   auto state_ptr = impl_;
   auto& state = *state_ptr;
-  constexpr std::int32_t batch_size = 64;
+  constexpr std::int32_t batch_size = 128;
 
   // Если генератор разрушили до полного чтения, помечаем соединение как требующее сброса
   bool portal_finished = false;
@@ -413,12 +413,14 @@ generator<db::row> connection::stream_unlocked(std::string sql, std::vector<db::
     co_await state.channel.write_flush(); // Отправляем без Sync, чтобы портал остался открытым!
     co_await state.channel.flush();
 
+    std::vector<db::row> batch;
+    batch.reserve(static_cast<std::size_t>(batch_size));
+
     while (true) {
-      std::vector<db::row> batch;
-      batch.reserve(static_cast<std::size_t>(batch_size));
       bool suspended = false;
       bool completed = false;
       std::optional<std::vector<std::byte>> saved_error;
+      batch.clear();
 
       while (!suspended && !completed) {
         const auto msg = co_await state.channel.read_message();
@@ -460,7 +462,7 @@ generator<db::row> connection::stream_unlocked(std::string sql, std::vector<db::
       }
 
       for (auto& r : batch) {
-        co_yield std::move(r);
+        co_yield &r;
       }
 
       if (completed) {

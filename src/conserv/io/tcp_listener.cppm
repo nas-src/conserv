@@ -87,7 +87,7 @@ public:
   /// @warning Не вызывайте `accept()` конкурентно из нескольких корутин на одном экземпляре `tcp_listener`.
   ///
   /// @return Клиентский поток `tcp_stream` для обмена данными.
-  /// @throws conserv::system_error При ошибке системного вызова `accept()` или `kevent()`.
+  /// @throws conserv::system_error При ошибке системного вызова `accept()` или ожидании готовности сокета.
   /// @throws conserv::cancelled_error При отмене ожидания через `std::stop_token`.
   /// @throws conserv::logic_error Если сокет закрыт или ожидание выполняется вне `event_loop::run()`.
   awaitable<tcp_stream> accept();

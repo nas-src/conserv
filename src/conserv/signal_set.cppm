@@ -48,7 +48,7 @@ public:
   /// @brief Асинхронно ожидает поступления любого из зарегистрированных сигналов.
   /// @return Номер сработавшего сигнала (например, `SIGINT` или `SIGTERM`).
   /// @throws conserv::cancelled_error При отмене ожидания через `std::stop_token`.
-  /// @throws conserv::system_error При ошибке регистрации фильтра в `kqueue`.
+  /// @throws conserv::system_error При ошибке регистрации в системном мультиплексоре (`kqueue`/`epoll`).
   /// @throws conserv::logic_error Если ожидание выполняется вне `event_loop::run()`.
   awaitable<int> wait();
 

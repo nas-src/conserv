@@ -286,7 +286,7 @@ public:
   /// (`basic_cancel`), закрытия канала/соединения или срабатывания внешнего `std::stop_token` потребителя.
   ///
   /// @param opts Параметры очереди, тега консьюмера, `no_ack` и размера внутреннего буфера `max_queue_size`.
-  /// @return Асинхронный генератор `conserv::generator<delivery>`.
+  /// @return `awaitable<conserv::generator<delivery>>`.
   awaitable<generator<delivery>> consume(const consume_options& opts);
 
   /// @brief Отменяет активную подписку консьюмера (`Basic.Cancel`) и закрывает его генератор доставок.

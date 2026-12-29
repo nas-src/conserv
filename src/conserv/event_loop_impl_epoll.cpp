@@ -211,7 +211,7 @@ void poller::arm(int fd, std::int16_t filter, io_waiter& waiter) {
   std::lock_guard lock(io_mutex_);
 
   if (!waiter.coroutine) {
-    throw logic_error("io_waiter::coroutine_ must be assigned before arm_fd()");
+    throw logic_error("io_waiter::coroutine must be assigned before arm_fd()");
   }
 
   if (waiter.phase.load() != io_waiter::phase::idle) {

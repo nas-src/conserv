@@ -31,7 +31,8 @@ namespace conserv {
 ///   co_yield 1;
 ///   co_yield 2;
 /// }
-/// while (auto item = co_await numbers().next()) {
+/// auto numbers_gen = numbers();
+/// while (auto item = co_await numbers_gen.next()) {
 ///   std::println("{}", *item);
 /// }
 ///
@@ -41,7 +42,8 @@ namespace conserv {
 ///     co_yield &n;
 ///   }
 /// }
-/// while (const auto* ptr = co_await nodes(list).next()) {
+/// auto nodes_gen = nodes(list);
+/// while (const auto* ptr = co_await nodes_gen.next()) {
 ///   std::println("{}", ptr->id);
 /// }
 /// @endcode

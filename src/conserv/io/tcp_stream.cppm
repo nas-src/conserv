@@ -42,7 +42,7 @@ public:
   /// @param host IPv4-адрес удалённого сервера.
   /// @param port Номер порта удалённого сервера (в хостовом порядке байт).
   /// @return Готовый к обмену данными экземпляр `tcp_stream`.
-  /// @throws conserv::system_error При ошибке создания сокета, установке соединения или работе `kevent`.
+  /// @throws conserv::system_error При ошибке создания сокета, установке соединения или ожидании готовности сокета.
   /// @throws conserv::cancelled_error При отмене подключения через `std::stop_token`.
   /// @throws conserv::logic_error Если ожидание выполняется вне активного цикла событий `event_loop::run()`.
   static awaitable<tcp_stream> connect(ip_address host, std::uint16_t port);
@@ -110,7 +110,7 @@ public:
   ///
   /// @param buffer Буфер для записи прочитанных байт.
   /// @return Количество фактически прочитанных байт (`0` при корректном закрытии соединения пиром / EOF).
-  /// @throws conserv::system_error При ошибке системного вызова `read()` или `kevent()`.
+  /// @throws conserv::system_error При ошибке системного вызова `read()` или ожидании готовности сокета.
   /// @throws conserv::cancelled_error При отмене операции через `std::stop_token`.
   /// @throws conserv::logic_error Если сокет закрыт или ожидание выполняется вне `event_loop::run()`.
   awaitable<std::size_t> read(std::span<std::byte> buffer) override;
@@ -123,7 +123,7 @@ public:
   ///
   /// @param buffer Буфер данных для отправки.
   /// @return Количество фактически отправленных байт.
-  /// @throws conserv::system_error При ошибке системного вызова `write()` или `kevent()`.
+  /// @throws conserv::system_error При ошибке системного вызова `write()` или ожидании готовности сокета.
   /// @throws conserv::cancelled_error При отмене операции через `std::stop_token`.
   /// @throws conserv::logic_error Если сокет закрыт или ожидание выполняется вне `event_loop::run()`.
   awaitable<std::size_t> write(std::span<const std::byte> buffer) override;

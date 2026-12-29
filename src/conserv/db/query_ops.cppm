@@ -17,7 +17,7 @@ namespace conserv::db {
 /// через `friend class conserv::db::query_ops<Derived>;`) три метода:
 /// - `awaitable<std::uint64_t> execute_raw(std::string_view sql, std::vector<value> params)`
 /// - `awaitable<std::vector<row>> query_raw(std::string_view sql, std::vector<value> params)`
-/// - `generator<row> stream_raw(std::string sql, std::vector<value> params)`
+/// - `generator<row*> stream_raw(std::string sql, std::vector<value> params)`
 ///
 /// @tparam Derived Конкретный класс соединения, транзакции или арендованного соединения из пула.
 export
@@ -90,11 +90,11 @@ public:
     co_return opt->template as<T>();
   }
 
-  /// @brief Потоково считывает результаты `SELECT`-запроса через асинхронный генератор `conserv::generator<row>`.
+  /// @brief Потоково считывает результаты `SELECT`-запроса через асинхронный генератор `conserv::generator<row*>`.
   /// @tparam Args Типы параметров запроса.
   /// @param sql Текст SQL-запроса (принимается по значению для сохранения времени жизни в генераторе).
   /// @param args Аргументы для привязки к параметрам запроса.
-  /// @return Асинхронный генератор строк `conserv::generator<row>`.
+  /// @return Асинхронный генератор строк `conserv::generator<row*>`.
   template <typename... Args>
   generator<row*> stream(std::string sql, Args&&... args) {
     return self().stream_raw(std::move(sql), pack_values(std::forward<Args>(args)...));

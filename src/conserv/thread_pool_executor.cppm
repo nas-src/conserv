@@ -142,7 +142,7 @@ public:
   }
 
 private:
-  // TODO: Потом заменить на std::move_only_function
+  // Ручная реализация type-erasure для вызываемых объектов (аналог std::move_only_function)
   struct base_invokable {
     virtual ~base_invokable() = default;
     virtual void invoke() = 0;

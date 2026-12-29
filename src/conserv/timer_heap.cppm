@@ -23,7 +23,7 @@ enum class wait_result {
 ///    таймер в батч, либо отменитель через `cancel_timer` — владеет правом
 ///    возобновления; проигравшая гонку сторона ничего не возобновляет, а лишь
 ///    помечает желание отмены;
-///  - арбитр `decided_` устраняет гонку регистрации: завершение, случившееся
+///  - арбитр `decided` устраняет гонку регистрации: завершение, случившееся
 ///    в окне между `arm_timer()` и фактической приостановкой корутины
 ///    (внутри `await_suspend`), не возобновляется циклом — awaiter узнаёт об
 ///    этом из возвращённого `arm_timer()` значения и возобновляет корутину
@@ -77,7 +77,7 @@ struct timer_node {
   std::atomic<bool>                     decided = false;     ///< Арбитр однократного решения «кто возобновляет».
   std::size_t                           index = 0;           ///< Позиция узла в массиве кучи (корректна только при linked).
   bool                                  linked = false;      ///< Находится ли узел в куче.
-  std::optional<stop_callback>          cancel_hook{};       ///< Крючок кооперативной отмены
+  std::optional<stop_callback>          cancel_hook;         ///< Крючок кооперативной отмены.
 
   timer_node() = default;
 
@@ -97,7 +97,7 @@ struct timer_node {
 
 
 /// @brief Интрузивная двоичная куча таймеров, отсортированная по возрастанию
-///        дедлайна (`timer_node::deadline_`).
+///        дедлайна (`timer_node::deadline`).
 ///
 /// Кроссплатформенный контейнер без системных зависимостей: узлы встраиваются
 /// во внешние объекты, куча хранит только указатели и индексы. Все операции
@@ -116,7 +116,7 @@ public:
   timer_heap(const timer_heap&) = delete;
   timer_heap& operator=(const timer_heap&) = delete;
 
-  /// @brief Вставляет узел, читая срок и корутину из его полей `deadline_`/`coroutine_`.
+  /// @brief Вставляет узел, читая срок и корутину из его полей `deadline`/`coroutine`.
   /// @param node Узел, не принадлежащий в данный момент ни одной куче.
   /// @return `true`, если узел вставлен; `false`, если он уже в куче (без изменений).
   /// @throws std::bad_alloc При нехватке памяти под рост массива
@@ -159,7 +159,7 @@ private:
   void sift_down(std::size_t index) noexcept;
 
 private:
-  std::vector<timer_node*> heap_;  ///< Массив кучи; heap_[i]->index_ == i.
+  std::vector<timer_node*> heap_;  ///< Массив кучи; heap_[i]->index == i.
 };
 
 

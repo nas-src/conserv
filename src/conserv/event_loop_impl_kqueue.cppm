@@ -28,7 +28,7 @@ namespace conserv::detail {
 ///    событие в батч (`take_waiter`), либо отменитель (`cancel_fd`) — владеет
 ///    правом возобновления; проигравшая гонку сторона никогда не трогает корутину,
 ///    а лишь помечает желание отмены;
-///  - арбитр `decided_` устраняет гонку регистрации: завершение, случившееся в
+///  - арбитр `decided` устраняет гонку регистрации: завершение, случившееся в
 ///    окне между `arm_fd()` и фактической приостановкой корутины (внутри
 ///    `await_suspend`), не возобновляется циклом — awaiter узнаёт об этом из
 ///    возвращённого `arm_fd()` значения и возобновляет корутину сам (inline),
@@ -78,10 +78,10 @@ struct io_waiter {
 
   using stop_callback = std::stop_callback<std::function<void()>>;
 
-  std::coroutine_handle<>      coroutine{};        ///< Корутина, возобновляемая при готовности (заполняется до arm_fd()).
+  std::coroutine_handle<>      coroutine;          ///< Корутина, возобновляемая при готовности (заполняется до arm_fd()).
   std::atomic<phase>           phase{phase::idle}; ///< Фаза заявки; меняется только циклом событий.
   std::atomic<bool>            decided{false};     ///< Арбитр однократного решения «кто возобновляет».
-  std::optional<stop_callback> cancel_hook{};      ///< Крючок кооперативной отмены
+  std::optional<stop_callback> cancel_hook;        ///< Крючок кооперативной отмены.
 
   io_waiter() = default;
 
@@ -91,7 +91,7 @@ struct io_waiter {
   /// @brief Забирает итог ожидания; вызывается ровно один раз из `await_resume()`.
   ///
   /// Переводит узел обратно в `idle` (допускает повторную регистрацию, арбитр
-  /// `decided_` сбрасывается) и возвращает результат: `delivered` —
+  /// `decided` сбрасывается) и возвращает результат: `delivered` —
   /// `completed`; `cancelled` и `delivered_cancelled` — `cancelled`; остальные
   /// фазы трактуются как `completed` (узел не был зарегистрирован либо уже
   /// потреблён).
@@ -151,7 +151,7 @@ public:
   /// Переводит узел `idle -> armed` под реестром; при сбое kevent откатывает
   /// состояние и выбрасывает `conserv::system_error`.
   ///
-  /// @throws conserv::logic_error Если `waiter.coroutine_` пуст, узел не был
+  /// @throws conserv::logic_error Если `waiter.coroutine` пуст, узел не был
   ///         потреблён после предыдущей регистрации либо (fd, filter) уже
   ///         ожидается другой корутиной.
   /// @throws conserv::system_error При сбое `kevent`.
@@ -160,10 +160,10 @@ public:
   /// @brief Захватывает отмену ожидания дескриптора (кооперативная отмена).
   ///
   /// @return `true`, если заявка на возобновление забрана отменителем И приостановка
-  ///         уже опубликована (арбитр `decided_` решён в пользу цикла): узел
+  ///         уже опубликована (арбитр `decided` решён в пользу цикла): узел
   ///         переведён в `cancelled`, снят с реестра и knote удалён (наилучшим
   ///         образом; ENOENT не критичен), вызывающий обязан переочередить
-  ///         `waiter.coroutine_`. `false` — событие уже в полёте (узел помечен
+  ///         `waiter.coroutine`. `false` — событие уже в полёте (узел помечен
   ///         `delivered_cancelled`, корутину трогать нельзя), приостановка ещё не
   ///         опубликована (awaiter возобновит корутину сам) либо ожидание уже
   ///         завершено/снято.
@@ -182,7 +182,7 @@ public:
   /// батчу вызвавшего воркера. Устаревшие события (отмена, снятие, перерегистрация
   /// (fd, filter) другим узлом) отбрасываются сравнением udata и фазы.
   ///
-  /// Арбитр `io_waiter::decided_`: если приостановка ещё не опубликована
+  /// Арбитр `io_waiter::decided`: если приостановка ещё не опубликована
   /// (awaiter внутри `await_suspend`), событие молча откладывается — корутину
   /// возобновит сам awaiter (inline), цикл её не трогает.
   std::coroutine_handle<> take_waiter(int fd, std::int16_t filter, void* udata) noexcept;
@@ -260,7 +260,7 @@ public:
 
   /// @brief Переносит в `batch` корутины истёкших таймеров, захватывая заявки `armed -> fired`.
   ///
-  /// Узлы с неопубликованной приостановкой (арбитр `decided_` не решён) откладываются:
+  /// Узлы с неопубликованной приостановкой (арбитр `decided` не решён) откладываются:
   /// их корутины возобновят сами awaiter'ы (inline), цикл их не трогает.
   void expire_timers(std::vector<std::coroutine_handle<>>& batch);
 
@@ -289,8 +289,8 @@ public:
 
   /// @brief Регистрирует таймер (служебный контракт `detail::arm_timer`).
   ///
-  /// Вне блокировки кучи регистрирует крючок отмены `cancel_hook_` и публикует
-  /// приостановку арбитром `decided_`; возвращает вердикт suspend/inline.
+  /// Вне блокировки кучи регистрирует крючок отмены `cancel_hook` и публикует
+  /// приостановку арбитром `decided`; возвращает вердикт suspend/inline.
   ///
   /// @throws conserv::logic_error Если узел не был потреблён после предыдущей регистрации.
   /// @throws std::bad_alloc При нехватке памяти (состояние узла не меняется).
@@ -304,8 +304,8 @@ public:
 
   /// @brief Регистрирует ожидание дескриптора (служебный контракт `detail::arm_fd`).
   ///
-  /// Вне блокировки реестра регистрирует крючок отмены `cancel_hook_` и публикует
-  /// приостановку арбитром `decided_`; возвращает вердикт suspend/inline.
+  /// Вне блокировки реестра регистрирует крючок отмены `cancel_hook` и публикует
+  /// приостановку арбитром `decided`; возвращает вердикт suspend/inline.
   ///
   /// @throws conserv::logic_error/system_error Как у `poller::arm`.
   bool arm_fd(int fd, std::int16_t filter, io_waiter& waiter, const std::stop_token& token);
@@ -319,15 +319,15 @@ public:
 private:
   static inline thread_local event_loop_impl* current_ = nullptr;
 
-  poller                              poller_{};        ///< Системный мультиплексор (kqueue).
+  poller                              poller_;          ///< Системный мультиплексор (kqueue).
   std::atomic<bool>                   stopping_{false}; ///< Флаг окончательной остановки для всех потоков run().
   std::atomic<int>                    sleepers_{0};     ///< Воркеры между отметкой «ложусь спать» и возвратом из kevent().
-  std::mutex                          ready_mutex_{};   ///< Защита очереди готовых корутин.
-  std::deque<std::coroutine_handle<>> ready_{};         ///< Очередь готовых к возобновлению корутин.
-  std::mutex                          timers_mutex_{};  ///< Защита кучи таймеров.
-  timer_heap                          timers_{};        ///< Куча таймеров (deadline по возрастанию).
-  std::mutex                          fatal_mutex_{};   ///< Защита слота фатальной ошибки.
-  std::exception_ptr                  fatal_{};         ///< Первый фатальный сбой внутреннего ожидания.
+  std::mutex                          ready_mutex_;     ///< Защита очереди готовых корутин.
+  std::deque<std::coroutine_handle<>> ready_;           ///< Очередь готовых к возобновлению корутин.
+  std::mutex                          timers_mutex_;    ///< Защита кучи таймеров.
+  timer_heap                          timers_;          ///< Куча таймеров (deadline по возрастанию).
+  std::mutex                          fatal_mutex_;     ///< Защита слота фатальной ошибки.
+  std::exception_ptr                  fatal_;           ///< Первый фатальный сбой внутреннего ожидания.
 };
 
 

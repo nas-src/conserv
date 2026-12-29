@@ -78,7 +78,7 @@ private:
 ///  .set_path("/api/search");
 /// u.query().set("q", "c++23").set("limit", "10");
 ///
-/// std::string built = u.to_string(); // "http://127.0.0"
+/// std::string built = u.to_string(); // "http://127.0.0.1:8080/api/search?q=c++23&limit=10"
 /// @endcode
 export
 class url {

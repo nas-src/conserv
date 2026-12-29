@@ -8,6 +8,34 @@ import :event_loop_impl;
 
 
 namespace conserv {
+namespace detail {
+
+
+struct timeout_context : timer_node {
+  std::stop_source  source;
+  std::atomic<bool> timed_out{false};
+  std::atomic<bool> callback_finished{false};
+
+  static void on_timer_fire(timer_node& base) noexcept {
+    auto* self = static_cast<timeout_context*>(&base);
+    self->timed_out.store(true, std::memory_order_release);
+    self->source.request_stop();
+    self->callback_finished.store(true, std::memory_order_release);
+    self->callback_finished.notify_one();
+  }
+};
+
+
+struct stop_forwarder {
+  std::stop_source* target;
+
+  void operator()() const noexcept {
+    target->request_stop();
+  }
+};
+
+
+} // namespace detail
 
 
 /// @brief Выполняет асинхронную операцию `op` с ограничением по времени `timeout`.
@@ -37,9 +65,7 @@ namespace conserv {
 export
 template <typename T>
 awaitable<T> with_timeout(awaitable<T> op, std::chrono::milliseconds timeout) {
-  auto& loop = detail::event_loop_impl::current();
   const auto parent_token = co_await current_stop_token();
-
   if (parent_token.stop_requested()) {
     throw cancelled_error();
   }
@@ -48,43 +74,26 @@ awaitable<T> with_timeout(awaitable<T> op, std::chrono::milliseconds timeout) {
     throw timeout_error();
   }
 
-  struct timeout_context : detail::timer_node {
-    std::stop_source   source{};
-    std::atomic<bool>  timed_out{false};
-    std::atomic<bool>  callback_finished{false};
-  } ctx;
+  auto& loop = detail::event_loop_impl::current();
 
+  detail::timeout_context ctx;
   ctx.deadline = detail::timer_node::clock::now() + timeout;
-  ctx.on_fire = [](detail::timer_node& base) noexcept {
-    auto* self = static_cast<timeout_context*>(&base);
-    self->timed_out.store(true);
-    self->source.request_stop();
-    self->callback_finished.store(true);
-    self->callback_finished.notify_one();
-  };
+  ctx.on_fire = &detail::timeout_context::on_timer_fire;
 
-  struct stop_forwarder {
-    std::stop_source* target;
-
-    void operator()() const noexcept {
-      target->request_stop();
-    }
-  };
-
-  std::optional<std::stop_callback<stop_forwarder>> parent_hook;
+  std::optional<std::stop_callback<detail::stop_forwarder>> parent_hook;
   if (parent_token.stop_possible()) {
-    parent_hook.emplace(parent_token, stop_forwarder{&ctx.source});
+    parent_hook.emplace(parent_token, detail::stop_forwarder{&ctx.source});
   }
 
   if (!loop.arm_timer(ctx, {})) {
-    ctx.on_fire(ctx);
+    detail::timeout_context::on_timer_fire(ctx);
   }
 
   scope_exit cleanup([&]() noexcept {
     parent_hook.reset();
     loop.release_timer(ctx);
-    if (ctx.phase.load() == detail::timer_node::phase::fired) {
-      ctx.callback_finished.wait(false);
+    if (ctx.phase.load(std::memory_order_acquire) == detail::timer_node::phase::fired) {
+      ctx.callback_finished.wait(false, std::memory_order_acquire);
     }
   });
 

@@ -31,10 +31,10 @@ struct io_waiter {
 
   using stop_callback = std::stop_callback<std::function<void()>>;
 
-  std::coroutine_handle<>      coroutine{};        ///< Корутина, возобновляемая при готовности.
+  std::coroutine_handle<>      coroutine;          ///< Корутина, возобновляемая при готовности.
   std::atomic<phase>           phase{phase::idle}; ///< Фаза заявки.
   std::atomic<bool>            decided{false};     ///< Арбитр однократного решения «кто возобновляет».
-  std::optional<stop_callback> cancel_hook{};      ///< Крючок кооперативной отмены.
+  std::optional<stop_callback> cancel_hook;        ///< Крючок кооперативной отмены.
 
   io_waiter() = default;
 
@@ -111,11 +111,11 @@ private:
   static void trigger_slot(const wakeup_slot& slot) noexcept;
 
 private:
-  int                                             ep_fd_ = -1;  ///< Дескриптор epoll.
-  std::mutex                                      slots_mutex_; ///< Защита реестра слотов пробуждения.
-  intrusive_list<wakeup_slot>                     slots_;       ///< Слоты рабочих потоков.
-  std::mutex                                      io_mutex_;    ///< Защита реестра ожиданий дескрипторов.
-  std::unordered_map<int, std::unique_ptr<fd_record>> fds_;     ///< Зарегистрированные fd -> fd_record.
+  int                                                 ep_fd_ = -1;  ///< Дескриптор epoll.
+  std::mutex                                          slots_mutex_; ///< Защита реестра слотов пробуждения.
+  intrusive_list<wakeup_slot>                         slots_;       ///< Слоты рабочих потоков.
+  std::mutex                                          io_mutex_;    ///< Защита реестра ожиданий дескрипторов.
+  std::unordered_map<int, std::unique_ptr<fd_record>> fds_;         ///< Зарегистрированные fd -> fd_record.
 };
 
 

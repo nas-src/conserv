@@ -244,7 +244,8 @@ void writer::write_formatted_string(std::string_view s, std::size_t indent) {
   }
 
   out.push_back('"');
-  for (unsigned char ch : s) {
+  for (char raw_ch : s) {
+    const auto ch = static_cast<unsigned char>(raw_ch);
     switch (ch) {
       case '"':  out.append("\\\""); break;
       case '\\': out.append("\\\\"); break;

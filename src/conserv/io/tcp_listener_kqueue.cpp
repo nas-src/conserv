@@ -19,7 +19,7 @@ namespace conserv::io {
 namespace {
 
 
-constexpr std::uintptr_t invalid_handle = -1;
+constexpr std::uintptr_t invalid_handle = static_cast<std::uintptr_t>(-1);
 constexpr int            backlog = 128;
 
 

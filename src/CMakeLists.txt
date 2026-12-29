@@ -219,21 +219,4 @@ elseif(WIN32)
 endif()
 
 
-target_compile_options(conserv INTERFACE
-  -Wall
-  -Wextra
-  -Wpedantic
-#  -Weverything
-  -Wshadow                # Перекрытие переменных в областях видимости
-  -Wnon-virtual-dtor      # Классы с виртуальными функциями без виртуального деструктора
-  -Wold-style-cast        # Запрет C-style кастов (int)x
-  -Wcast-align            # Потенциально опасное приведение указателей с разным выравниванием
-  -Wunused                # Любые неиспользуемые сущности
-  -Woverloaded-virtual    # Скрытие виртуальных функций базового класса
-  -Wconversion            # Неявные преобразования типов с потерей точности/знака
-  -Wsign-conversion       # Неявные преобразования между signed и unsigned
-  -Wnull-dereference      # Потенциальное разыменование nullptr
-  -Wdouble-promotion      # Неявное расширение float до double
-  -Wformat=2              # Строгая проверка форматных строк (printf и аналоги)
-  -Wimplicit-fallthrough  # Отсутствие [[fallthrough]] или break в switch
-)
+target_compile_options(conserv PRIVATE ${CONSERV_WARNING_FLAGS})

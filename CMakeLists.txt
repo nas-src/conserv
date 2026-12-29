@@ -20,15 +20,38 @@ project(conserv
   LANGUAGES CXX
 )
 
+include(CTest)
+
 option(CONSERV_WITH_SQLITE "Enable SQLite database driver (conserv.db.sqlite)" OFF)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wno-reserved-module-identifier)
 endif()
 
+set(CONSERV_WARNING_FLAGS
+  -Wall
+  -Wextra
+  -Wpedantic
+#  -Weverything
+  -Wshadow                # Перекрытие переменных в областях видимости
+  -Wnon-virtual-dtor      # Классы с виртуальными функциями без виртуального деструктора
+  -Wold-style-cast        # Запрет C-style кастов (int)x
+  -Wcast-align            # Потенциально опасное приведение указателей с разным выравниванием
+  -Wunused                # Любые неиспользуемые сущности
+  -Woverloaded-virtual    # Скрытие виртуальных функций базового класса
+  -Wconversion            # Неявные преобразования типов с потерей точности/знака
+  -Wsign-conversion       # Неявные преобразования между signed и unsigned
+  -Wnull-dereference      # Потенциальное разыменование nullptr
+  -Wdouble-promotion      # Неявное расширение float до double
+  -Wformat=2              # Строгая проверка форматных строк (printf и аналоги)
+  -Wimplicit-fallthrough  # Отсутствие [[fallthrough]] или break в switch
+)
+
 if(CONSERV_WITH_SQLITE)
   find_package(SQLite3 REQUIRED)
 endif()
 
 add_subdirectory(src)
-add_subdirectory(tests)
+if(BUILD_TESTING)
+  add_subdirectory(tests)
+endif()

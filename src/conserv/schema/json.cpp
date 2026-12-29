@@ -114,7 +114,8 @@ void writer::write_string(std::string_view s) {
   before_value();
   auto& out = active_buffer();
   out.push_back('"');
-  for (unsigned char ch : s) {
+  for (char raw_ch : s) {
+    const auto ch = static_cast<unsigned char>(raw_ch);
     switch (ch) {
       case '"':  out.append("\\\""); break;
       case '\\': out.append("\\\\"); break;

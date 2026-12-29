@@ -232,7 +232,8 @@ std::string url::encode(std::string_view input, bool space_as_plus) {
   std::string out;
   out.reserve(input.size());
 
-  for (unsigned char c : input) {
+  for (char ch : input) {
+    const auto c = static_cast<unsigned char>(ch);
     if (is_unreserved_uri_char(c)) {
       out.push_back(static_cast<char>(c));
     } else if (space_as_plus && c == ' ') {

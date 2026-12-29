@@ -388,15 +388,19 @@ void connection_state::set_negotiated(std::uint16_t ch_max, std::uint32_t f_max,
 
 awaitable<void> connection_state::send_raw(std::span<const std::byte> bytes) {
   if (!is_open()) {
-    std::lock_guard lock(channels_mutex_);
-    if (fatal_error_) std::rethrow_exception(fatal_error_);
+    std::lock_guard channels_lock(channels_mutex_);
+    if (fatal_error_) {
+      std::rethrow_exception(fatal_error_);
+    }
     throw connection_closed_error(200, "AMQP connection is closed");
   }
 
   auto lock = co_await write_mutex_.lock_scoped();
   if (!is_open()) {
-    std::lock_guard lock(channels_mutex_);
-    if (fatal_error_) std::rethrow_exception(fatal_error_);
+    std::lock_guard channels_lock(channels_mutex_);
+    if (fatal_error_) {
+      std::rethrow_exception(fatal_error_);
+    }
     throw connection_closed_error(200, "AMQP connection is closed");
   }
 

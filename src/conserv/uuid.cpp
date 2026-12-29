@@ -117,7 +117,7 @@ uuid uuid::v7() {
   fill_entropy(std::span<std::uint8_t>{b}.subspan(6));
 
   const auto random_seed_seq = static_cast<std::uint16_t>(
-    ((static_cast<std::uint16_t>(b[6]) << 8) | b[7]) & 0x07FFu
+    ((static_cast<std::uint32_t>(b[6]) << 8) | static_cast<std::uint32_t>(b[7])) & 0x07FFu
   );
 
   std::uint64_t ts = raw_ts;

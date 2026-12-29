@@ -69,53 +69,6 @@ std::vector<std::byte> decode_pg_hex_bytea(std::string_view text) {
 }
 
 
-std::string format_binary_range_bound(std::span<const std::byte> elem_bytes, oid_t subtype_oid) {
-  switch (subtype_oid) {
-    case pg_oid::int4:
-      if (elem_bytes.size() == 4) {
-        return std::to_string(read_be<std::int32_t>(elem_bytes.data()));
-      }
-      break;
-    case pg_oid::int8:
-      if (elem_bytes.size() == 8) {
-        return std::to_string(read_be<std::int64_t>(elem_bytes.data()));
-      }
-      break;
-    case pg_oid::timestamp:
-    case pg_oid::timestamptz:
-      if (elem_bytes.size() == 8) {
-        using namespace std::chrono;
-        const std::int64_t pg_us = read_be<std::int64_t>(elem_bytes.data());
-        const std::int64_t unix_us = pg_us + pg_epoch_offset_us;
-        const auto tp = system_clock::time_point(microseconds{unix_us});
-        const auto secs = floor<seconds>(tp);
-        const auto rem_us = unix_us - duration_cast<microseconds>(secs.time_since_epoch()).count();
-        return std::format(
-          "\"{:%Y-%m-%d %H:%M:%S}.{:06}+00\"",
-          secs,
-          rem_us < 0 ? -rem_us : rem_us
-        );
-      }
-      break;
-    case pg_oid::date:
-      if (elem_bytes.size() == 4) {
-        using namespace std::chrono;
-        constexpr std::int64_t pg_epoch_days = 10957;
-        const year_month_day ymd{sys_days{days{static_cast<std::int64_t>(read_be<std::int32_t>(elem_bytes.data())) + pg_epoch_days}}};
-        return std::format(
-          "{:04}-{:02}-{:02}",
-          static_cast<int>(ymd.year()),
-          static_cast<unsigned>(ymd.month()),
-          static_cast<unsigned>(ymd.day())
-        );
-      }
-      break;
-    default:
-      break;
-  }
-  throw db::value_error("unsupported or malformed binary PostgreSQL range boundary");
-}
-
 
 template <typename T, typename DecodeFn>
 std::any decode_typed_binary_range(std::span<const std::byte> field, DecodeFn&& decode_elem) {

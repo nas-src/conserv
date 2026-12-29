@@ -20,7 +20,7 @@ namespace conserv::io {
 namespace {
 
 
-constexpr std::uintptr_t invalid_handle = -1;
+constexpr std::uintptr_t invalid_handle = static_cast<std::uintptr_t>(-1);
 
 
 /// @brief Awaiter одноразового ожидания готовности дескриптора через `detail::event_loop_impl`.

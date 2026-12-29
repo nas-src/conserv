@@ -69,4 +69,9 @@ target_include_directories(conserv_tests
   ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+target_compile_options(conserv_tests
+  PRIVATE
+  ${CONSERV_WARNING_FLAGS}
+)
+
 gtest_discover_tests(conserv_tests)

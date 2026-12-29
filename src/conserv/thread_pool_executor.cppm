@@ -121,7 +121,7 @@ public:
 
     task_awaiter awaiter{*this, {}, {}, {}};
 
-    awaiter.work = [&awaiter, &fn, &args...]() {
+    awaiter.work = [&]() {
       if constexpr (std::is_void_v<result_type>) {
         std::invoke(std::forward<Fn>(fn), std::forward<Args>(args)...);
       } else if constexpr (std::is_lvalue_reference_v<result_type>) {

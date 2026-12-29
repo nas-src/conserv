@@ -71,7 +71,8 @@ public:
   /// @param max_bytes Максимальный допустимый объём данных до разделителя.
   /// @return Срез байт от начала буфера до конца разделителя включительно,
   ///         либо пустой срез, если достигнут EOF до нахождения разделителя.
-  /// @throws conserv::length_error Если разделитель не найден в пределах `max_bytes` или переполнен внутренний буфер.
+  /// @note При необходимости внутренний буфер автоматически расширяется (не более `max_bytes`).
+  /// @throws conserv::length_error Если разделитель не найден в пределах `max_bytes`.
   awaitable<std::span<const std::byte>> read_until(
     std::span<const std::byte> delimiter,
     std::size_t max_bytes = std::numeric_limits<std::size_t>::max()
@@ -81,7 +82,8 @@ public:
   /// @param delimiter Искомая строка-разделитель.
   /// @param max_bytes Максимальный допустимый объём данных до разделителя.
   /// @return Строковое представление данных до конца разделителя включительно или пустой срез при EOF.
-  /// @throws conserv::length_error Если разделитель не найден в пределах `max_bytes` или переполнен внутренний буфер.
+  /// @note При необходимости внутренний буфер автоматически расширяется (не более `max_bytes`).
+  /// @throws conserv::length_error Если разделитель не найден в пределах `max_bytes`.
   awaitable<std::string_view> read_until(
     std::string_view delimiter,
     std::size_t max_bytes = std::numeric_limits<std::size_t>::max()

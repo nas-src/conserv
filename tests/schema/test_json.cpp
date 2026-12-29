@@ -4,6 +4,7 @@ import std;
 import conserv;
 import conserv.io;
 import conserv.schema;
+#include "test_support.hpp"
 
 namespace json = conserv::schema::json;
 using conserv::awaitable;
@@ -13,9 +14,7 @@ using conserv::schema::field;
 using conserv::schema::parse_error;
 using conserv::schema::schema_error;
 
-
 namespace {
-
 
 struct json_sample_dto {
   bool                        flag_true = false;
@@ -32,14 +31,12 @@ struct json_sample_dto {
   friend bool operator==(const json_sample_dto&, const json_sample_dto&) = default;
 };
 
-
 struct log_entry_dto {
   std::int64_t id = 0;
   std::string  message;
 
   friend bool operator==(const log_entry_dto&, const log_entry_dto&) = default;
 };
-
 
 /// @brief Простой поток в памяти для тестирования чанковой записи/чтения (> 8 КБ).
 class chunked_memory_stream final : public conserv::io::rw_stream {
@@ -76,46 +73,7 @@ private:
   std::size_t write_calls_ = 0;
 };
 
-
-template <typename T>
-T run_sync(awaitable<T> coro) {
-  event_loop loop;
-  std::optional<T> res;
-  std::exception_ptr err;
-  auto tsk = [&]() -> conserv::task {
-    try {
-      res.emplace(co_await std::move(coro));
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-  loop.spawn(tsk());
-  loop.run();
-  if (err) std::rethrow_exception(err);
-  return std::move(*res);
-}
-
-
-void run_sync(awaitable<void> coro) {
-  event_loop loop;
-  std::exception_ptr err;
-  auto tsk = [&]() -> conserv::task {
-    try {
-      co_await std::move(coro);
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-  loop.spawn(tsk());
-  loop.run();
-  if (err) std::rethrow_exception(err);
-}
-
-
 } // namespace
-
 
 template <>
 struct conserv::schema::descriptor<json_sample_dto> {
@@ -133,7 +91,6 @@ struct conserv::schema::descriptor<json_sample_dto> {
   );
 };
 
-
 template <>
 struct conserv::schema::descriptor<log_entry_dto> {
   static constexpr auto fields = std::make_tuple(
@@ -141,7 +98,6 @@ struct conserv::schema::descriptor<log_entry_dto> {
     field("message", &log_entry_dto::message)
   );
 };
-
 
 TEST(schema_json_test, decodes_primitives_escapes_utf16_surrogates_and_skips_unknown_fields) {
   const std::string_view raw = R"({
@@ -178,7 +134,6 @@ TEST(schema_json_test, decodes_primitives_escapes_utf16_surrogates_and_skips_unk
   EXPECT_EQ(json::decode<json_sample_dto>(pretty), dto);
 }
 
-
 TEST(schema_json_test, streams_large_payload_in_chunks_over_io_streams) {
   std::vector<log_entry_dto> entries;
   entries.reserve(500);
@@ -199,7 +154,6 @@ TEST(schema_json_test, streams_large_payload_in_chunks_over_io_streams) {
   const auto decoded = run_sync(json::decode<std::vector<log_entry_dto>>(stream));
   EXPECT_EQ(decoded, entries);
 }
-
 
 TEST(schema_json_test, reports_line_and_column_on_syntax_errors_and_rejects_nan) {
   const std::string_view bad_json = "{\n  \"id\": 1,\n  \"message\": 012\n}";

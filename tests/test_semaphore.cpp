@@ -61,16 +61,16 @@ TEST(semaphore_test, acquire_suspends_and_wakes_in_fifo_order) {
 
   auto tsk = [&]() -> task {
     // Даём всем трём корутинам дойти до co_await sem.acquire() и встать в очередь
-    co_await sleep(10ms);
+    co_await sleep(0ms);
 
     // Будим первого
     sem.release(1);
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     EXPECT_EQ(wake_order, (std::vector<int>{1}));
 
     // Будим оставшихся двоих одним вызовом release(2)
     sem.release(2);
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     EXPECT_EQ(wake_order, (std::vector<int>{1, 2, 3}));
     EXPECT_EQ(sem.available(), 0);
 
@@ -185,8 +185,10 @@ TEST(semaphore_test, release_from_external_thread_wakes_up_coroutine) {
   event_loop loop;
   semaphore sem(0);
   bool resumed = false;
+  std::latch waiter_entered{1};
 
   auto tsk = [&]() -> task {
+    waiter_entered.count_down();
     co_await sem.acquire();
     resumed = true;
     event_loop::current().stop();
@@ -194,7 +196,7 @@ TEST(semaphore_test, release_from_external_thread_wakes_up_coroutine) {
   loop.spawn(tsk());
 
   std::jthread releaser([&] {
-    std::this_thread::sleep_for(15ms);
+    waiter_entered.wait();
     sem.release(1);
   });
 
@@ -222,8 +224,12 @@ TEST(semaphore_test, guard_move_assignment) {
   EXPECT_TRUE(g1.owns_lock());
   EXPECT_FALSE(g2.owns_lock());
 
-  // Самоприсваивание не освобождает разрешение
-  g1 = std::move(g1);
+  // Самоприсваивание не освобождает разрешение.
+  // Присваивание через отдельную функцию не вызывает предупреждения -Wself-move.
+  auto self_move_assign = [](semaphore_guard& target, semaphore_guard& source) {
+    target = std::move(source);
+  };
+  self_move_assign(g1, g1);
   EXPECT_EQ(sem2.available(), 0);
   EXPECT_TRUE(g1.owns_lock());
 
@@ -268,7 +274,7 @@ TEST(semaphore_test, cancellation_via_stop_token) {
   };
 
   auto controller = [&]() -> task {
-    co_await sleep(5ms);
+    co_await sleep(0ms);
     EXPECT_TRUE(pre_stopped_checked);
 
     EXPECT_TRUE(sem.try_acquire());
@@ -276,9 +282,9 @@ TEST(semaphore_test, cancellation_via_stop_token) {
     loop.spawn(conserv::with_stop_token(cancelled_coro(), stop_src.get_token()));
     loop.spawn(second_coro());
 
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     stop_src.request_stop();
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     EXPECT_TRUE(cancelled_caught);
     EXPECT_FALSE(second_woken);
 

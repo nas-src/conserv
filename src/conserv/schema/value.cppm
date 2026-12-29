@@ -144,19 +144,31 @@ public:
       if (const auto* p = std::get_if<bool>(&data_)) return *p;
       throw type_mismatch_error("expected bool in schema::value");
     } else if constexpr (std::signed_integral<T>) {
-      if (const auto* p = std::get_if<std::int64_t>(&data_)) return static_cast<T>(*p);
-      if (const auto* p = std::get_if<std::uint64_t>(&data_)) {
-        if (*p <= static_cast<std::uint64_t>(std::numeric_limits<T>::max())) {
+      if (const auto* p = std::get_if<std::int64_t>(&data_)) {
+        if (std::in_range<T>(*p)) {
           return static_cast<T>(*p);
         }
+        throw type_mismatch_error("signed integer out of range in schema::value");
+      }
+      if (const auto* p = std::get_if<std::uint64_t>(&data_)) {
+        if (std::in_range<T>(*p)) {
+          return static_cast<T>(*p);
+        }
+        throw type_mismatch_error("unsigned integer out of signed range in schema::value");
       }
       throw type_mismatch_error("expected signed integer in schema::value");
     } else if constexpr (std::unsigned_integral<T>) {
-      if (const auto* p = std::get_if<std::uint64_t>(&data_)) return static_cast<T>(*p);
-      if (const auto* p = std::get_if<std::int64_t>(&data_)) {
-        if (*p >= 0 && static_cast<std::uint64_t>(*p) <= std::numeric_limits<T>::max()) {
+      if (const auto* p = std::get_if<std::uint64_t>(&data_)) {
+        if (std::in_range<T>(*p)) {
           return static_cast<T>(*p);
         }
+        throw type_mismatch_error("unsigned integer out of range in schema::value");
+      }
+      if (const auto* p = std::get_if<std::int64_t>(&data_)) {
+        if (std::in_range<T>(*p)) {
+          return static_cast<T>(*p);
+        }
+        throw type_mismatch_error("signed integer out of unsigned range in schema::value");
       }
       throw type_mismatch_error("expected unsigned integer in schema::value");
     } else if constexpr (std::floating_point<T>) {

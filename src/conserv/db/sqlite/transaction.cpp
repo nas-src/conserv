@@ -13,6 +13,24 @@ import :transaction;
 
 
 namespace conserv::db::sqlite {
+namespace {
+
+
+void schedule_rollback(
+  std::shared_ptr<detail::connection_impl> state,
+  std::optional<semaphore_guard> guard
+) {
+  if (!state || !state->db || !state->executor) {
+    return;
+  }
+
+  state->executor->post([s = std::move(state), g = std::move(guard)]() mutable {
+    sqlite3_exec(s->db, "ROLLBACK;", nullptr, nullptr, nullptr);
+  });
+}
+
+
+} // namespace
 
 
 transaction::transaction(
@@ -28,11 +46,7 @@ transaction::transaction(
 transaction::~transaction() {
   if (!finished_ && conn_impl_ && conn_impl_->db && conn_impl_->executor) {
     finished_ = true;
-    auto state = std::move(conn_impl_);
-    auto guard = std::move(lock_);
-    state->executor->post([s = std::move(state), g = std::move(guard)]() {
-      sqlite3_exec(s->db, "ROLLBACK;", nullptr, nullptr, nullptr);
-    });
+    schedule_rollback(std::move(conn_impl_), std::move(lock_));
   }
 }
 
@@ -40,7 +54,20 @@ transaction::~transaction() {
 awaitable<void> transaction::commit() {
   ensure_active();
   finished_ = true;
-  co_await conn_->execute_unlocked("COMMIT;", {});
+
+  std::exception_ptr error;
+  try {
+    co_await conn_->execute_unlocked("COMMIT;", {});
+  } catch (...) {
+    error = std::current_exception();
+  }
+
+  if (error) {
+    schedule_rollback(std::move(conn_impl_), std::move(lock_));
+    conn_.reset();
+    std::rethrow_exception(error);
+  }
+
   lock_.reset();
   conn_.reset();
   conn_impl_.reset();
@@ -50,7 +77,20 @@ awaitable<void> transaction::commit() {
 awaitable<void> transaction::rollback() {
   ensure_active();
   finished_ = true;
-  co_await conn_->execute_unlocked("ROLLBACK;", {});
+
+  std::exception_ptr error;
+  try {
+    co_await conn_->execute_unlocked("ROLLBACK;", {});
+  } catch (...) {
+    error = std::current_exception();
+  }
+
+  if (error) {
+    schedule_rollback(std::move(conn_impl_), std::move(lock_));
+    conn_.reset();
+    std::rethrow_exception(error);
+  }
+
   lock_.reset();
   conn_.reset();
   conn_impl_.reset();

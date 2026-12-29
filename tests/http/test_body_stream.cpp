@@ -4,46 +4,13 @@ import std;
 import conserv;
 import conserv.io;
 import conserv.http;
+#include "test_support.hpp"
 
 using namespace conserv;
 using namespace conserv::io;
 using namespace conserv::http;
 
-
 namespace {
-
-
-template <typename T>
-T run_sync(awaitable<T> coro) {
-  event_loop loop;
-  using storage_t = std::conditional_t<std::is_void_v<T>, std::monostate, T>;
-  std::optional<storage_t> result;
-  std::exception_ptr ex;
-
-  auto wrapper = [&]() -> task {
-    try {
-      if constexpr (std::is_void_v<T>) {
-        co_await std::move(coro);
-      } else {
-        result.emplace(co_await std::move(coro));
-      }
-    } catch (...) {
-      ex = std::current_exception();
-    }
-    loop.stop();
-  };
-
-  loop.spawn(wrapper());
-  loop.run();
-
-  if (ex) {
-    std::rethrow_exception(ex);
-  }
-  if constexpr (!std::is_void_v<T>) {
-    return std::move(*result);
-  }
-}
-
 
 class mock_read_stream : public read_stream {
 public:
@@ -70,7 +37,6 @@ private:
   std::size_t max_chunk_size_;
 };
 
-
 class mock_write_stream : public write_stream {
 public:
   explicit mock_write_stream(std::size_t max_chunk_size = std::string_view::npos)
@@ -94,11 +60,9 @@ private:
   std::size_t max_chunk_size_;
 };
 
-
 std::span<const std::byte> as_const_bytes(std::string_view s) {
   return std::as_bytes(std::span{s.data(), s.size()});
 }
-
 
 awaitable<std::string> read_all_text(read_stream& stream, std::size_t chunk_buf_size = 16) {
   std::string out;
@@ -115,7 +79,6 @@ awaitable<std::string> read_all_text(read_stream& stream, std::size_t chunk_buf_
 }
 
 } // namespace
-
 
 TEST(body_stream_test, empty_read_stream_immediately_eof) {
   empty_read_stream stream;
@@ -136,7 +99,6 @@ TEST(body_stream_test, empty_write_stream_discards_data) {
     EXPECT_EQ(co_await stream.write(payload), payload.size());
   }());
 }
-
 
 TEST(body_stream_test, fixed_read_stream_isolates_body_and_preserves_keep_alive_tail) {
   const std::string wire = "Hello, HTTP!GET /next HTTP/1.1\r\n";
@@ -159,7 +121,6 @@ TEST(body_stream_test, fixed_read_stream_isolates_body_and_preserves_keep_alive_
   }());
 }
 
-
 TEST(body_stream_test, fixed_read_stream_throws_on_unexpected_eof) {
   mock_read_stream raw("short", 10);
   buffered_read_stream reader(raw, 64);
@@ -172,7 +133,6 @@ TEST(body_stream_test, fixed_read_stream_throws_on_unexpected_eof) {
     conserv::system_error
   );
 }
-
 
 TEST(body_stream_test, chunked_read_stream_with_extensions_trailers_and_keep_alive) {
   const std::string wire =
@@ -203,7 +163,6 @@ TEST(body_stream_test, chunked_read_stream_with_extensions_trailers_and_keep_ali
     EXPECT_EQ(next_req, "DELETE /item HTTP/1.1\r\n");
   }());
 }
-
 
 TEST(body_stream_test, chunked_read_stream_invalid_formats_throw) {
   {
@@ -240,7 +199,6 @@ TEST(body_stream_test, chunked_read_stream_invalid_formats_throw) {
   }
 }
 
-
 TEST(body_stream_test, fixed_write_stream_tracks_completion_and_enforces_limit) {
   mock_write_stream raw;
   buffered_write_stream writer(raw, 64);
@@ -264,7 +222,6 @@ TEST(body_stream_test, fixed_write_stream_tracks_completion_and_enforces_limit) 
     EXPECT_EQ(raw.written(), "1234567890");
   }());
 }
-
 
 TEST(body_stream_test, chunked_write_stream_encoding_and_finish) {
   mock_write_stream raw;
@@ -293,7 +250,6 @@ TEST(body_stream_test, chunked_write_stream_encoding_and_finish) {
     );
   }());
 }
-
 
 TEST(body_stream_test, chunked_write_to_chunked_read_round_trip) {
   mock_write_stream wire_out;

@@ -58,7 +58,15 @@ generator<db::row*> transaction::stream_raw(std::string sql, std::vector<db::val
 awaitable<void> transaction::commit() {
   ensure_active();
   finished_ = true;
-  co_await conn_->execute_unlocked("COMMIT", {});
+  try {
+    co_await conn_->execute_unlocked("COMMIT", {});
+  } catch (...) {
+    if (conn_impl_) {
+      conn_impl_->broken = true;
+    }
+    throw;
+  }
+
   lock_.reset();
   conn_.reset();
   conn_impl_.reset();
@@ -68,7 +76,15 @@ awaitable<void> transaction::commit() {
 awaitable<void> transaction::rollback() {
   ensure_active();
   finished_ = true;
-  co_await conn_->execute_unlocked("ROLLBACK", {});
+  try {
+    co_await conn_->execute_unlocked("ROLLBACK", {});
+  } catch (...) {
+    if (conn_impl_) {
+      conn_impl_->broken = true;
+    }
+    throw;
+  }
+
   lock_.reset();
   conn_.reset();
   conn_impl_.reset();

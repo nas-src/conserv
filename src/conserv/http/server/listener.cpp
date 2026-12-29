@@ -151,8 +151,8 @@ task listener::handle_connection(io::tcp_stream stream, semaphore_guard conn_gua
       break;
     } catch (const timeout_error&) {
       break;
-    } catch (const http::bad_request_error& err) {
-      pending_err.emplace(http::status::bad_request, err.what());
+    } catch (const http::http_error& err) {
+      pending_err.emplace(err.status(), err.what());
     } catch (const invalid_argument& err) {
       pending_err.emplace(http::status::bad_request, err.what());
     } catch (const length_error&) {
@@ -172,8 +172,8 @@ task listener::handle_connection(io::tcp_stream stream, semaphore_guard conn_gua
 
     try {
       co_await handler_(ctx);
-    } catch (const http::bad_request_error& err) {
-      pending_err.emplace(http::status::bad_request, err.what());
+    } catch (const http::http_error& err) {
+      pending_err.emplace(err.status(), err.what());
     } catch (const cancelled_error&) {
       break;
     } catch (...) {

@@ -4,6 +4,7 @@ import std;
 import conserv;
 import conserv.io;
 import conserv.schema;
+#include "test_support.hpp"
 
 namespace json = conserv::schema::json;
 namespace yaml = conserv::schema::yaml;
@@ -17,16 +18,13 @@ using conserv::schema::non_empty;
 using conserv::schema::schema_error;
 using conserv::schema::skip_if_null;
 
-
 namespace {
-
 
 struct binary_node_dto {
   std::string                      label;
   std::unique_ptr<binary_node_dto> left{};
   std::shared_ptr<binary_node_dto> right{};
 };
-
 
 struct category_node_dto {
   std::string                    title;
@@ -35,12 +33,10 @@ struct category_node_dto {
   friend bool operator==(const category_node_dto&, const category_node_dto&) = default;
 };
 
-
 struct linked_node_dto {
   int                              val = 0;
   std::unique_ptr<linked_node_dto> next{};
 };
-
 
 class memory_rw_stream final : public conserv::io::rw_stream {
 public:
@@ -66,46 +62,7 @@ private:
   std::size_t pos_ = 0;
 };
 
-
-template <typename T>
-T run_sync(awaitable<T> coro) {
-  event_loop loop;
-  std::optional<T> res;
-  std::exception_ptr err;
-  auto tsk = [&]() -> conserv::task {
-    try {
-      res.emplace(co_await std::move(coro));
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-  loop.spawn(tsk());
-  loop.run();
-  if (err) std::rethrow_exception(err);
-  return std::move(*res);
-}
-
-
-void run_sync(awaitable<void> coro) {
-  event_loop loop;
-  std::exception_ptr err;
-  auto tsk = [&]() -> conserv::task {
-    try {
-      co_await std::move(coro);
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-  loop.spawn(tsk());
-  loop.run();
-  if (err) std::rethrow_exception(err);
-}
-
-
 } // namespace
-
 
 template <>
 struct conserv::schema::descriptor<binary_node_dto> {
@@ -116,7 +73,6 @@ struct conserv::schema::descriptor<binary_node_dto> {
   );
 };
 
-
 template <>
 struct conserv::schema::descriptor<category_node_dto> {
   static constexpr auto fields = std::make_tuple(
@@ -125,7 +81,6 @@ struct conserv::schema::descriptor<category_node_dto> {
   );
 };
 
-
 template <>
 struct conserv::schema::descriptor<linked_node_dto> {
   static constexpr auto fields = std::make_tuple(
@@ -133,7 +88,6 @@ struct conserv::schema::descriptor<linked_node_dto> {
     field("next", &linked_node_dto::next, skip_if_null)
   );
 };
-
 
 TEST(schema_recursion_test, roundtrips_binary_tree_with_unique_and_shared_ptrs) {
   binary_node_dto root{
@@ -189,7 +143,6 @@ TEST(schema_recursion_test, roundtrips_binary_tree_with_unique_and_shared_ptrs) 
   );
 }
 
-
 TEST(schema_recursion_test, roundtrips_n_ary_tree_via_vector_in_json_and_yaml) {
   const category_node_dto tree{
     .title = "Electronics",
@@ -214,7 +167,6 @@ TEST(schema_recursion_test, roundtrips_n_ary_tree_via_vector_in_json_and_yaml) {
   const std::string yaml_str = yaml::encode(tree);
   EXPECT_EQ(yaml::decode<category_node_dto>(yaml_str), tree);
 }
-
 
 TEST(schema_recursion_test, enforces_max_recursion_depth_on_encode_and_decode) {
   // Строим цепочку длиной max_recursion_depth + 2 (превышает допустимый лимит вложенности)

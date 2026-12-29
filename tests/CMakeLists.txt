@@ -64,4 +64,9 @@ target_link_libraries(conserv_tests
   GTest::gtest_main
 )
 
+target_include_directories(conserv_tests
+  PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
 gtest_discover_tests(conserv_tests)

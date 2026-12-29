@@ -132,21 +132,21 @@ TEST(event_loop_test, executes_multiple_tasks_in_order_and_cleans_up_frame) {
 
 TEST(event_loop_test, stop_from_external_thread_wakes_up_blocked_loop) {
   event_loop loop;
-  std::atomic<bool> loop_started{false};
+  std::latch loop_started{1};
+
+  auto starter = [&]() -> task {
+    loop_started.count_down();
+    co_return;
+  };
+  loop.spawn(starter());
 
   std::jthread worker([&] {
-    loop_started.store(true, std::memory_order_release);
     loop.run();
   });
 
-  while (!loop_started.load(std::memory_order_acquire)) {
-    std::this_thread::yield();
-  }
-  std::this_thread::sleep_for(15ms);
-
+  loop_started.wait();
   loop.stop();
   worker.join();
-  SUCCEED();
 }
 
 
@@ -154,12 +154,19 @@ TEST(event_loop_test, spawn_from_external_thread_wakes_up_loop) {
   event_loop loop;
   std::atomic<int> counter{0};
   constexpr int total_tasks = 50;
+  std::latch loop_started{1};
+
+  auto starter = [&]() -> task {
+    loop_started.count_down();
+    co_return;
+  };
+  loop.spawn(starter());
 
   std::jthread runner([&] {
     loop.run();
   });
 
-  std::this_thread::sleep_for(10ms);
+  loop_started.wait();
 
   auto worker_coro = [](std::atomic<int>& cnt) -> task {
     if (cnt.fetch_add(1, std::memory_order_relaxed) + 1 == total_tasks) {

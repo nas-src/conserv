@@ -4,6 +4,7 @@ import std;
 import conserv;
 import conserv.db;
 import conserv.db.sqlite;
+#include "test_support.hpp"
 
 using conserv::awaitable;
 using conserv::event_loop;
@@ -15,55 +16,7 @@ using conserv::db::sqlite::connection_config;
 using conserv::db::sqlite::pool;
 using conserv::db::sqlite::pool_config;
 
-
 namespace {
-
-
-template <typename T>
-T run_sync(awaitable<T> coro) {
-  event_loop loop;
-  std::optional<T> result;
-  std::exception_ptr err;
-
-  auto tsk = [&]() -> conserv::task {
-    try {
-      result.emplace(co_await std::move(coro));
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-
-  loop.spawn(tsk());
-  loop.run();
-
-  if (err) {
-    std::rethrow_exception(err);
-  }
-  return std::move(*result);
-}
-
-
-void run_sync(awaitable<void> coro) {
-  event_loop loop;
-  std::exception_ptr err;
-
-  auto tsk = [&]() -> conserv::task {
-    try {
-      co_await std::move(coro);
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-
-  loop.spawn(tsk());
-  loop.run();
-  if (err) {
-    std::rethrow_exception(err);
-  }
-}
-
 
 struct user_record {
   uuid                                  id;
@@ -73,12 +26,10 @@ struct user_record {
   std::chrono::system_clock::time_point created_at;
 };
 
-
 struct item_record {
   std::int64_t id;
   std::string  title;
 };
-
 
 conserv::task spawn_pool_worker(pool& p, std::atomic<int>& counter, int id) {
   auto c = co_await p.acquire();
@@ -86,9 +37,7 @@ conserv::task spawn_pool_worker(pool& p, std::atomic<int>& counter, int id) {
   counter.fetch_add(1);
 }
 
-
 } // namespace
-
 
 template <>
 struct conserv::db::from_row<user_record> {
@@ -103,7 +52,6 @@ struct conserv::db::from_row<user_record> {
   }
 };
 
-
 template <>
 struct conserv::db::from_row<item_record> {
   static item_record map(const conserv::db::row& r) {
@@ -113,7 +61,6 @@ struct conserv::db::from_row<item_record> {
     };
   }
 };
-
 
 TEST(sqlite_test, execute_query_and_aggregate_mapping_with_uuid_and_timestamps) {
   run_sync([]() -> awaitable<void> {
@@ -182,7 +129,6 @@ TEST(sqlite_test, execute_query_and_aggregate_mapping_with_uuid_and_timestamps) 
   }());
 }
 
-
 TEST(sqlite_test, throws_constraint_error_on_unique_or_foreign_key_violation) {
   run_sync([]() -> awaitable<void> {
     auto db = co_await connection::open({.path = ":memory:"});
@@ -201,7 +147,6 @@ TEST(sqlite_test, throws_constraint_error_on_unique_or_foreign_key_violation) {
     );
   }());
 }
-
 
 TEST(sqlite_test, transaction_commits_and_rolls_back_automatically_on_drop) {
   run_sync([]() -> awaitable<void> {
@@ -237,7 +182,6 @@ TEST(sqlite_test, transaction_commits_and_rolls_back_automatically_on_drop) {
   }());
 }
 
-
 TEST(sqlite_test, streams_large_result_sets_across_multiple_batches) {
   run_sync([]() -> awaitable<void> {
     auto db = co_await connection::open({.path = ":memory:"});
@@ -264,7 +208,6 @@ TEST(sqlite_test, streams_large_result_sets_across_multiple_batches) {
     EXPECT_EQ(sum, static_cast<std::int64_t>(total_rows) * (total_rows + 1) / 2);
   }());
 }
-
 
 TEST(sqlite_test, connection_pool_shares_memory_db_and_works_with_file_wal) {
   // 1. Проверка пула на :memory:

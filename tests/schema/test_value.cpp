@@ -62,6 +62,17 @@ TEST(schema_value_test, construction_and_type_checks) {
   EXPECT_TRUE(v_float.is_number());
   EXPECT_DOUBLE_EQ(v_float.as<double>(), 3.14);
 
+  // Сужающие приведения не должны молча обрезать значение
+  EXPECT_EQ(v_uint.as<std::uint8_t>(), 100u);
+  EXPECT_THROW((void)value{300}.as<std::uint8_t>(), schema::type_mismatch_error);
+  EXPECT_THROW((void)value{200}.as<std::int8_t>(), schema::type_mismatch_error);
+  EXPECT_THROW((void)value{-1}.as<std::uint32_t>(), schema::type_mismatch_error);
+  EXPECT_EQ(value{std::uint64_t{300}}.as<std::int16_t>(), 300);
+  EXPECT_THROW(
+    (void)value{std::numeric_limits<std::uint64_t>::max()}.as<std::int64_t>(),
+    schema::type_mismatch_error
+  );
+
   value v_str{"hello"};
   EXPECT_TRUE(v_str.is_string());
   EXPECT_EQ(v_str.size(), 5u);

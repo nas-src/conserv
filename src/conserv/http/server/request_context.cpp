@@ -270,10 +270,10 @@ awaitable<void> request_context::reply(http::status status, std::string_view bod
 void request_context::reset_state() noexcept {
   method_ = http::method::get;
   version_ = http::version::http_1_1;
+  query_ = {};
   target_.clear();
   decoded_path_.clear();
   path_params_.clear();
-  query_ = {};
   request_headers_buffer_.clear();
   request_headers_ = {};
   request_body_.emplace<http::empty_read_stream>();
@@ -424,9 +424,10 @@ bool request_context::parse_first_line(std::string_view line) {
   }
   target_ = raw_target;
 
-  const auto q_pos = raw_target.find('?');
-  const std::string_view raw_path = (q_pos == std::string_view::npos) ? raw_target : raw_target.substr(0, q_pos);
-  const std::string_view raw_query = (q_pos == std::string_view::npos) ? std::string_view{} : raw_target.substr(q_pos + 1);
+  const std::string_view owned_target = target_;
+  const auto q_pos = owned_target.find('?');
+  const std::string_view raw_path = (q_pos == std::string_view::npos) ? owned_target : owned_target.substr(0, q_pos);
+  const std::string_view raw_query = (q_pos == std::string_view::npos) ? std::string_view{} : owned_target.substr(q_pos + 1);
 
   if (!url::decode_to(raw_path, decoded_path_, false)) {
     return false;

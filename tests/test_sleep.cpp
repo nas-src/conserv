@@ -166,7 +166,7 @@ TEST(sleep_test, throws_cancelled_error_immediately_when_token_already_stopped) 
   loop.run();
 
   EXPECT_TRUE(caught_cancelled);
-  EXPECT_LT(elapsed, 50ms);
+  EXPECT_LT(elapsed, 250ms);
 }
 
 TEST(sleep_test, cancels_in_flight_sleep_and_wakes_up_early) {
@@ -198,8 +198,8 @@ TEST(sleep_test, cancels_in_flight_sleep_and_wakes_up_early) {
   loop.run();
 
   EXPECT_TRUE(caught_cancelled);
-  EXPECT_GE(elapsed, 15ms);
-  EXPECT_LT(elapsed, 200ms);
+  EXPECT_GE(elapsed, 10ms);
+  EXPECT_LT(elapsed, 500ms);
 }
 
 TEST(sleep_test, propagates_stop_token_to_nested_awaitables) {

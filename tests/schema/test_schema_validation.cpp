@@ -4,6 +4,7 @@ import std;
 import conserv;
 import conserv.io;
 import conserv.schema;
+#include "test_support.hpp"
 
 namespace json = conserv::schema::json;
 namespace yaml = conserv::schema::yaml;
@@ -21,9 +22,7 @@ using conserv::schema::range;
 using conserv::schema::regex;
 using conserv::schema::validate;
 
-
 namespace {
-
 
 struct account_dto {
   std::string                username;
@@ -36,23 +35,19 @@ struct account_dto {
   friend bool operator==(const account_dto&, const account_dto&) = default;
 };
 
-
 struct invalid_default_dto {
   int port = 0; // По умолчанию 0, что нарушит range(1024, 65535) при отсутствии поля
 };
-
 
 struct date_range_dto {
   std::chrono::year_month_day from{};
   std::chrono::year_month_day to{};
 };
 
-
 struct password_reset_dto {
   std::string password;
   std::string confirm;
 };
-
 
 class memory_read_stream final : public conserv::io::read_stream {
 public:
@@ -75,29 +70,7 @@ private:
   std::size_t      pos_ = 0;
 };
 
-
-template <typename T>
-T run_sync(awaitable<T> coro) {
-  event_loop loop;
-  std::optional<T> res;
-  std::exception_ptr err;
-  auto tsk = [&]() -> conserv::task {
-    try {
-      res.emplace(co_await std::move(coro));
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-  loop.spawn(tsk());
-  loop.run();
-  if (err) std::rethrow_exception(err);
-  return std::move(*res);
-}
-
-
 } // namespace
-
 
 template <>
 struct conserv::schema::descriptor<account_dto> {
@@ -145,14 +118,12 @@ struct conserv::schema::descriptor<account_dto> {
   );
 };
 
-
 template <>
 struct conserv::schema::descriptor<invalid_default_dto> {
   static constexpr auto fields = std::make_tuple(
     field("port", &invalid_default_dto::port, default_value, range(1024, 65535))
   );
 };
-
 
 template <>
 struct conserv::schema::descriptor<date_range_dto> {
@@ -169,7 +140,6 @@ struct conserv::schema::descriptor<date_range_dto> {
   }
 };
 
-
 template <>
 struct conserv::schema::descriptor<password_reset_dto> {
   static constexpr auto fields = std::make_tuple(
@@ -181,7 +151,6 @@ struct conserv::schema::descriptor<password_reset_dto> {
     return p.password == p.confirm;
   }
 };
-
 
 TEST(schema_validation_test, accepts_valid_dto_in_json_yaml_and_stream) {
   const std::string_view valid_json = R"({
@@ -212,7 +181,6 @@ TEST(schema_validation_test, accepts_valid_dto_in_json_yaml_and_stream) {
   EXPECT_EQ(yaml::decode<account_dto>(yaml_str), dto);
 }
 
-
 TEST(schema_validation_test, skips_validators_on_nullopt_and_validates_defaults) {
   // promo_code отсутствует (std::nullopt) -> валидаторы min_len/regex не срабатывают
   // age, discount, invite_code отсутствуют -> используются валидные значения по умолчанию
@@ -236,7 +204,6 @@ TEST(schema_validation_test, skips_validators_on_nullopt_and_validates_defaults)
     EXPECT_EQ(err.field_name(), "port");
   }
 }
-
 
 TEST(schema_validation_test, rejects_invalid_fields_with_field_name_and_reason) {
   auto expect_field_error = [](std::string_view payload, std::string_view expected_field, std::string_view expected_substr = "") {
@@ -278,7 +245,6 @@ TEST(schema_validation_test, rejects_invalid_fields_with_field_name_and_reason) 
   expect_field_error(R"({"username": "alice", "roles": ["user"], "invite_code": "BAD-123"})", "invite_code", "must start with ORG-");
   expect_field_error(R"({"username": "alice", "roles": ["user"], "invite_code": "ORG-12345"})", "invite_code", "constraint check failed");
 }
-
 
 TEST(schema_validation_test, validates_whole_object_and_preserves_exception_hierarchy) {
   using conserv::schema::validation_error;

@@ -2,52 +2,11 @@
 
 import std;
 import conserv;
+#include "test_support.hpp"
 
 using namespace conserv;
 
-
 namespace {
-
-
-template <typename T>
-T run_sync(awaitable<T> coro) {
-  event_loop loop;
-  using storage_t = std::conditional_t<
-    std::is_void_v<T>,
-    std::monostate,
-    std::conditional_t<std::is_reference_v<T>, std::remove_reference_t<T>*, T>
-  >;
-  std::optional<storage_t> result;
-  std::exception_ptr ex;
-
-  auto wrapper = [&]() -> task {
-    try {
-      if constexpr (std::is_void_v<T>) {
-        co_await std::move(coro);
-      } else if constexpr (std::is_reference_v<T>) {
-        result.emplace(std::addressof(co_await std::move(coro)));
-      } else {
-        result.emplace(co_await std::move(coro));
-      }
-    } catch (...) {
-      ex = std::current_exception();
-    }
-    loop.stop();
-  };
-
-  loop.spawn(wrapper());
-  loop.run();
-
-  if (ex) {
-    std::rethrow_exception(ex);
-  }
-  if constexpr (std::is_reference_v<T>) {
-    return **result;
-  } else if constexpr (!std::is_void_v<T>) {
-    return std::move(*result);
-  }
-}
-
 
 awaitable<bool> check_nested_token_cancelled(int depth) {
   if (depth > 0) {
@@ -57,9 +16,7 @@ awaitable<bool> check_nested_token_cancelled(int depth) {
   co_return token.stop_requested();
 }
 
-
 } // namespace
-
 
 TEST(with_stop_token_test, default_coroutine_has_no_stop_token) {
   const bool stop_possible = run_sync([]() -> awaitable<bool> {
@@ -69,7 +26,6 @@ TEST(with_stop_token_test, default_coroutine_has_no_stop_token) {
 
   EXPECT_FALSE(stop_possible);
 }
-
 
 TEST(with_stop_token_test, propagates_stop_token_through_nested_coroutines) {
   std::stop_source src;
@@ -86,7 +42,6 @@ TEST(with_stop_token_test, propagates_stop_token_through_nested_coroutines) {
   );
   EXPECT_TRUE(after_stop);
 }
-
 
 TEST(with_stop_token_test, combines_parent_and_local_tokens_when_local_stops) {
   std::stop_source parent_src;
@@ -113,7 +68,6 @@ TEST(with_stop_token_test, combines_parent_and_local_tokens_when_local_stops) {
   EXPECT_FALSE(parent_cancelled);
 }
 
-
 TEST(with_stop_token_test, combines_parent_and_local_tokens_when_parent_stops) {
   std::stop_source parent_src;
   std::stop_source local_src;
@@ -136,7 +90,6 @@ TEST(with_stop_token_test, combines_parent_and_local_tokens_when_parent_stops) {
   EXPECT_TRUE(child_cancelled);
 }
 
-
 TEST(with_stop_token_test, works_with_empty_local_token_and_preserves_parent) {
   std::stop_source parent_src;
   parent_src.request_stop();
@@ -156,7 +109,6 @@ TEST(with_stop_token_test, works_with_empty_local_token_and_preserves_parent) {
   );
   EXPECT_TRUE(is_stopped);
 }
-
 
 TEST(with_stop_token_test, forwards_values_references_and_exceptions) {
   std::stop_source src;

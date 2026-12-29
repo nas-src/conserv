@@ -163,6 +163,19 @@ awaitable<std::span<const std::byte>> buffered_read_stream::read_until(
 
     searched_offset = current.size();
 
+    // Если в буфере нет свободного места, освобождаем уже прочитанный хвост,
+    // а затем при необходимости расширяем буфер, но не больше max_bytes.
+    if (tail_ == buffer_.size()) {
+      compact();
+      if (tail_ == buffer_.size() && buffer_.size() < max_bytes) {
+        const std::size_t doubled =
+          (buffer_.size() > max_bytes / 2) ? max_bytes : buffer_.size() * 2;
+        const std::size_t next_size =
+          std::min(max_bytes, std::max(doubled, buffer_.size() + 1));
+        buffer_.resize(next_size);
+      }
+    }
+
     if (co_await fill() == 0) {
       co_return std::span<const std::byte>{}; // EOF до нахождения разделителя
     }

@@ -3,64 +3,13 @@
 import std;
 import conserv;
 import conserv.io;
+#include "test_support.hpp"
 
 using conserv::awaitable;
 using conserv::event_loop;
 using conserv::generator;
 using conserv::sleep;
 using conserv::io::generator_stream;
-
-
-namespace {
-
-
-template <typename T>
-T run_sync(awaitable<T> coro) {
-  event_loop loop;
-  std::optional<T> result;
-  std::exception_ptr err;
-
-  auto tsk = [&]() -> conserv::task {
-    try {
-      result.emplace(co_await std::move(coro));
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-
-  loop.spawn(tsk());
-  loop.run();
-  if (err) {
-    std::rethrow_exception(err);
-  }
-  return std::move(*result);
-}
-
-
-void run_sync(awaitable<void> coro) {
-  event_loop loop;
-  std::exception_ptr err;
-
-  auto tsk = [&]() -> conserv::task {
-    try {
-      co_await std::move(coro);
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-
-  loop.spawn(tsk());
-  loop.run();
-  if (err) {
-    std::rethrow_exception(err);
-  }
-}
-
-
-} // namespace
-
 
 TEST(generator_stream_test, reads_all_string_chunks_sequentially) {
   auto make_text = []() -> generator<std::string> {
@@ -91,7 +40,6 @@ TEST(generator_stream_test, reads_all_string_chunks_sequentially) {
   EXPECT_EQ(result, "Hello, async world!");
 }
 
-
 TEST(generator_stream_test, splits_large_chunks_across_small_read_buffers) {
   auto make_chunks = []() -> generator<std::string> {
     co_yield "0123456789";
@@ -117,7 +65,6 @@ TEST(generator_stream_test, splits_large_chunks_across_small_read_buffers) {
 
   EXPECT_EQ(result, "0123456789ABCDEF");
 }
-
 
 TEST(generator_stream_test, skips_empty_chunks_without_premature_eof) {
   auto make_sparse = []() -> generator<std::string> {
@@ -147,7 +94,6 @@ TEST(generator_stream_test, skips_empty_chunks_without_premature_eof) {
 
   EXPECT_EQ(result, "firstsecond");
 }
-
 
 TEST(generator_stream_test, works_with_binary_byte_vectors_and_empty_buffer) {
   auto make_bytes = []() -> generator<std::vector<std::byte>> {
@@ -180,7 +126,6 @@ TEST(generator_stream_test, works_with_binary_byte_vectors_and_empty_buffer) {
   };
   EXPECT_EQ(result, expected);
 }
-
 
 TEST(generator_stream_test, propagates_generator_exceptions) {
   auto faulty = []() -> generator<std::string> {

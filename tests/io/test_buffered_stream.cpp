@@ -3,46 +3,12 @@
 import std;
 import conserv;
 import conserv.io;
+#include "test_support.hpp"
 
 using namespace conserv;
 using namespace conserv::io;
 
-
 namespace {
-
-
-// Вспомогательная функция для синхронного запуска корутины в event_loop
-template <typename T>
-T run_sync(awaitable<T> coro) {
-  event_loop loop;
-  using storage_t = std::conditional_t<std::is_void_v<T>, std::monostate, T>;
-  std::optional<storage_t> result;
-  std::exception_ptr ex;
-
-  auto wrapper = [&]() -> task {
-    try {
-      if constexpr (std::is_void_v<T>) {
-        co_await std::move(coro);
-      } else {
-        result.emplace(co_await std::move(coro));
-      }
-    } catch (...) {
-      ex = std::current_exception();
-    }
-    loop.stop();
-  };
-
-  loop.spawn(wrapper());
-  loop.run();
-
-  if (ex) {
-    std::rethrow_exception(ex);
-  }
-  if constexpr (!std::is_void_v<T>) {
-    return std::move(*result);
-  }
-}
-
 
 // Мок потока чтения, отдающий данные порциями (чанками) заданного размера
 class mock_read_stream : public read_stream {
@@ -75,7 +41,6 @@ private:
   std::size_t max_chunk_size_;
   std::size_t read_calls_ = 0;
 };
-
 
 // Мок потока записи с имитацией частичной записи
 class mock_write_stream : public write_stream {
@@ -110,19 +75,15 @@ private:
   std::size_t write_calls_ = 0;
 };
 
-
 std::span<std::byte> as_writable_bytes(std::string& s) {
   return std::as_writable_bytes(std::span{s.data(), s.size()});
 }
-
 
 std::span<const std::byte> as_const_bytes(std::string_view s) {
   return std::as_bytes(std::span{s.data(), s.size()});
 }
 
-
 } // namespace
-
 
 TEST(buffered_read_stream_test, basic_read_and_buffering) {
   mock_read_stream inner("hello world", 1024);
@@ -148,7 +109,6 @@ TEST(buffered_read_stream_test, basic_read_and_buffering) {
   }());
 }
 
-
 TEST(buffered_read_stream_test, read_until_split_delimiter_and_keep_alive_tail) {
   // Читаем по 3 байта за раз, чтобы разделитель "\r\n\r\n" гарантированно разорвался между чанками
   const std::string raw_stream =
@@ -173,7 +133,6 @@ TEST(buffered_read_stream_test, read_until_split_delimiter_and_keep_alive_tail) 
   }());
 }
 
-
 TEST(buffered_read_stream_test, compact_on_partial_consume_and_fill) {
   // Маленький буфер (8 байт) для проверки сдвига данных (compact)
   mock_read_stream inner("1234567890abcdef", 4);
@@ -196,6 +155,26 @@ TEST(buffered_read_stream_test, compact_on_partial_consume_and_fill) {
   }());
 }
 
+TEST(buffered_read_stream_test, read_until_grows_buffer_beyond_capacity) {
+  const std::string raw =
+    "GET / HTTP/1.1\r\nHost: example.com\r\nX-Long: "
+    + std::string(200, 'a')
+    + "\r\n\r\n";
+
+  mock_read_stream inner(raw, 7);
+  buffered_read_stream reader(inner, 16);
+
+  run_sync([&]() -> awaitable<void> {
+    const auto head = co_await reader.read_until("\r\n\r\n", 1024);
+    const std::string_view text{
+      reinterpret_cast<const char*>(head.data()),
+      head.size()
+    };
+    EXPECT_EQ(text, raw);
+    reader.consume(head.size());
+    EXPECT_EQ(reader.available(), 0u);
+  }());
+}
 
 TEST(buffered_read_stream_test, read_until_exceeds_max_bytes_throws) {
   mock_read_stream inner("Header-Without-End: very-long-value", 5);
@@ -208,7 +187,6 @@ TEST(buffered_read_stream_test, read_until_exceeds_max_bytes_throws) {
     std::length_error
   );
 }
-
 
 TEST(buffered_read_stream_test, fill_full_buffer_throws) {
   mock_read_stream inner("abcdefghij", 4);
@@ -224,7 +202,6 @@ TEST(buffered_read_stream_test, fill_full_buffer_throws) {
   );
 }
 
-
 TEST(buffered_read_stream_test, eof_before_delimiter_returns_empty) {
   mock_read_stream inner("GET / HTTP/1.1\r\nHost: example.com", 10);
   buffered_read_stream reader(inner, 64);
@@ -237,7 +214,6 @@ TEST(buffered_read_stream_test, eof_before_delimiter_returns_empty) {
   }());
 }
 
-
 TEST(buffered_read_stream_test, large_read_bypasses_buffer) {
   mock_read_stream inner("0123456789abcdef", 16);
   buffered_read_stream reader(inner, 8);
@@ -249,7 +225,6 @@ TEST(buffered_read_stream_test, large_read_bypasses_buffer) {
     EXPECT_EQ(inner.read_calls(), 1);
   }());
 }
-
 
 TEST(buffered_write_stream_test, batches_small_writes_until_flush) {
   mock_write_stream inner;
@@ -269,7 +244,6 @@ TEST(buffered_write_stream_test, batches_small_writes_until_flush) {
   }());
 }
 
-
 TEST(buffered_write_stream_test, auto_flushes_on_overflow_and_bypasses_large_payload) {
   mock_write_stream inner;
   buffered_write_stream writer(inner, 8);
@@ -287,7 +261,6 @@ TEST(buffered_write_stream_test, auto_flushes_on_overflow_and_bypasses_large_pay
     EXPECT_EQ(inner.written(), "1234567890abcdefghij");
   }());
 }
-
 
 TEST(buffered_write_stream_test, handles_partial_writes_from_inner_stream) {
   // Нижележащий сокет принимает максимум по 3 байта за вызов

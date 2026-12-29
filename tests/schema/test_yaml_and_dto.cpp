@@ -4,6 +4,7 @@ import std;
 import conserv;
 import conserv.io;
 import conserv.schema;
+#include "test_support.hpp"
 
 namespace json = conserv::schema::json;
 namespace yaml = conserv::schema::yaml;
@@ -18,9 +19,7 @@ using conserv::schema::read_only;
 using conserv::schema::skip_if_null;
 using conserv::schema::write_only;
 
-
 namespace {
-
 
 enum class service_env {
   dev,
@@ -28,14 +27,12 @@ enum class service_env {
   prod,
 };
 
-
 struct endpoint_dto {
   std::string   host = "127.0.0.1";
   std::uint16_t port = 8080;
 
   friend bool operator==(const endpoint_dto&, const endpoint_dto&) = default;
 };
-
 
 struct app_config_dto {
   uuid                                service_id{};
@@ -50,7 +47,6 @@ struct app_config_dto {
 
   friend bool operator==(const app_config_dto&, const app_config_dto&) = default;
 };
-
 
 class simple_memory_stream final : public conserv::io::rw_stream {
 public:
@@ -74,46 +70,7 @@ private:
   std::size_t pos_ = 0;
 };
 
-
-template <typename T>
-T run_sync(awaitable<T> coro) {
-  event_loop loop;
-  std::optional<T> res;
-  std::exception_ptr err;
-  auto tsk = [&]() -> conserv::task {
-    try {
-      res.emplace(co_await std::move(coro));
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-  loop.spawn(tsk());
-  loop.run();
-  if (err) std::rethrow_exception(err);
-  return std::move(*res);
-}
-
-
-void run_sync(awaitable<void> coro) {
-  event_loop loop;
-  std::exception_ptr err;
-  auto tsk = [&]() -> conserv::task {
-    try {
-      co_await std::move(coro);
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-  loop.spawn(tsk());
-  loop.run();
-  if (err) std::rethrow_exception(err);
-}
-
-
 } // namespace
-
 
 template <>
 struct conserv::schema::enum_mapping<service_env> {
@@ -124,7 +81,6 @@ struct conserv::schema::enum_mapping<service_env> {
   };
 };
 
-
 template <>
 struct conserv::schema::descriptor<endpoint_dto> {
   static constexpr auto fields = std::make_tuple(
@@ -132,7 +88,6 @@ struct conserv::schema::descriptor<endpoint_dto> {
     field("port", &endpoint_dto::port, default_value)
   );
 };
-
 
 template <>
 struct conserv::schema::descriptor<app_config_dto> {
@@ -148,7 +103,6 @@ struct conserv::schema::descriptor<app_config_dto> {
     field("limits",       &app_config_dto::limits,       default_value)
   );
 };
-
 
 TEST(schema_dto_test, roundtrips_same_dto_across_json_and_yaml_zero_dom) {
   using namespace std::chrono;
@@ -202,7 +156,6 @@ TEST(schema_dto_test, roundtrips_same_dto_across_json_and_yaml_zero_dom) {
   const auto streamed_yaml = run_sync(yaml::decode<app_config_dto>(yaml_stream));
   EXPECT_EQ(streamed_yaml, from_yaml);
 }
-
 
 TEST(schema_yaml_test, parses_comments_multiline_blocks_unknown_fields_and_errors) {
   const std::string_view yaml_doc = R"(

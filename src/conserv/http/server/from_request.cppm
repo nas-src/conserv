@@ -471,7 +471,7 @@ private:
 /// @brief Асинхронный экстрактор тела HTTP-запроса в виде строки `std::string`.
 ///
 /// Вычитывает тело запроса из `ctx.request_body()` с ограничением максимального размера `MaxBytes`.
-/// При превышении лимита выбрасывает `bad_request_error` (HTTP 413).
+/// При превышении лимита выбрасывает `http::payload_too_large_error` (HTTP 413).
 ///
 /// @tparam MaxBytes Максимально допустимый размер тела в байтах (по умолчанию 1 МБ).
 export
@@ -486,7 +486,7 @@ public:
   /// @brief Асинхронно вычитывает тело запроса в строку.
   /// @param ctx Контекст текущего HTTP-запроса.
   /// @return Экземпляр `string_body` с прочитанным содержимым.
-  /// @throws payload_too_large_error Если размер тела превышает `MaxBytes`.
+  /// @throws http::payload_too_large_error Если размер тела превышает `MaxBytes`.
   static awaitable<string_body> extract(request_context& ctx) {
     auto& stream = co_await ctx.request_body();
     std::string result;
@@ -498,7 +498,7 @@ public:
         break;
       }
       if (result.size() + n > MaxBytes) {
-        throw bad_request_error(
+        throw payload_too_large_error(
           std::format("request body exceeds maximum allowed size of {} bytes", MaxBytes)
         );
       }
@@ -545,7 +545,7 @@ private:
 /// @brief Асинхронный экстрактор бинарного тела HTTP-запроса в виде `std::vector<std::byte>`.
 ///
 /// Вычитывает тело запроса из `ctx.request_body()` с ограничением максимального размера `MaxBytes`.
-/// При превышении лимита выбрасывает `payload_too_large_error` (HTTP 413).
+/// При превышении лимита выбрасывает `http::payload_too_large_error` (HTTP 413).
 ///
 /// @tparam MaxBytes Максимально допустимый размер тела в байтах (по умолчанию 1 МБ).
 export
@@ -560,7 +560,7 @@ public:
   /// @brief Асинхронно вычитывает бинарное тело запроса.
   /// @param ctx Контекст текущего HTTP-запроса.
   /// @return Экземпляр `bytes_body` с прочитанными байтами.
-  /// @throws payload_too_large_error Если размер тела превышает `MaxBytes`.
+  /// @throws http::payload_too_large_error Если размер тела превышает `MaxBytes`.
   static awaitable<bytes_body> extract(request_context& ctx) {
     auto& stream = co_await ctx.request_body();
     std::vector<std::byte> result;
@@ -572,7 +572,7 @@ public:
         break;
       }
       if (result.size() + n > MaxBytes) {
-        throw bad_request_error(
+        throw payload_too_large_error(
           std::format("request body exceeds maximum allowed size of {} bytes", MaxBytes)
         );
       }

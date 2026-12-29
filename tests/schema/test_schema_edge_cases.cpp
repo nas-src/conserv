@@ -4,6 +4,7 @@ import std;
 import conserv;
 import conserv.io;
 import conserv.schema;
+#include "test_support.hpp"
 
 namespace json = conserv::schema::json;
 namespace yaml = conserv::schema::yaml;
@@ -16,16 +17,13 @@ using conserv::schema::parse_error;
 using conserv::schema::schema_error;
 using conserv::schema::type_mismatch_error;
 
-
 namespace {
-
 
 enum class color_kind {
   red,
   green,
   blue,
 };
-
 
 struct empty_collections_dto {
   std::vector<int>              empty_vec{};
@@ -38,7 +36,6 @@ struct empty_collections_dto {
   friend bool operator==(const empty_collections_dto&, const empty_collections_dto&) = default;
 };
 
-
 struct folded_yaml_dto {
   std::string                summary;
   std::string                single_quoted;
@@ -47,14 +44,12 @@ struct folded_yaml_dto {
   bool                       mixed_false = true;
 };
 
-
 struct validation_dto {
   std::uint8_t                small_num = 0;
   uuid                        id{};
   std::chrono::year_month_day date{};
   color_kind                  color = color_kind::red;
 };
-
 
 struct blob_dto {
   std::string               header;
@@ -63,7 +58,6 @@ struct blob_dto {
 
   friend bool operator==(const blob_dto&, const blob_dto&) = default;
 };
-
 
 class small_step_stream final : public conserv::io::rw_stream {
 public:
@@ -93,46 +87,7 @@ private:
   std::size_t step_ = 257;
 };
 
-
-template <typename T>
-T run_sync(awaitable<T> coro) {
-  event_loop loop;
-  std::optional<T> res;
-  std::exception_ptr err;
-  auto tsk = [&]() -> conserv::task {
-    try {
-      res.emplace(co_await std::move(coro));
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-  loop.spawn(tsk());
-  loop.run();
-  if (err) std::rethrow_exception(err);
-  return std::move(*res);
-}
-
-
-void run_sync(awaitable<void> coro) {
-  event_loop loop;
-  std::exception_ptr err;
-  auto tsk = [&]() -> conserv::task {
-    try {
-      co_await std::move(coro);
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-  loop.spawn(tsk());
-  loop.run();
-  if (err) std::rethrow_exception(err);
-}
-
-
 } // namespace
-
 
 template <>
 struct conserv::schema::enum_mapping<color_kind> {
@@ -142,7 +97,6 @@ struct conserv::schema::enum_mapping<color_kind> {
     std::pair{color_kind::blue,  "blue"},
   };
 };
-
 
 // Пользовательский codec для std::chrono::milliseconds (сериализуем как int64 мс)
 template <>
@@ -160,7 +114,6 @@ struct conserv::schema::codec<std::chrono::milliseconds> {
   }
 };
 
-
 template <>
 struct conserv::schema::descriptor<empty_collections_dto> {
   static constexpr auto fields = std::make_tuple(
@@ -173,7 +126,6 @@ struct conserv::schema::descriptor<empty_collections_dto> {
   );
 };
 
-
 template <>
 struct conserv::schema::descriptor<folded_yaml_dto> {
   static constexpr auto fields = std::make_tuple(
@@ -185,7 +137,6 @@ struct conserv::schema::descriptor<folded_yaml_dto> {
   );
 };
 
-
 template <>
 struct conserv::schema::descriptor<validation_dto> {
   static constexpr auto fields = std::make_tuple(
@@ -196,7 +147,6 @@ struct conserv::schema::descriptor<validation_dto> {
   );
 };
 
-
 template <>
 struct conserv::schema::descriptor<blob_dto> {
   static constexpr auto fields = std::make_tuple(
@@ -205,7 +155,6 @@ struct conserv::schema::descriptor<blob_dto> {
     field("timeout",      &blob_dto::timeout)
   );
 };
-
 
 TEST(schema_edge_cases_test, roundtrips_empty_collections_and_ambiguous_yaml_strings) {
   const empty_collections_dto original{
@@ -233,7 +182,6 @@ TEST(schema_edge_cases_test, roundtrips_empty_collections_and_ambiguous_yaml_str
   EXPECT_EQ(yaml::decode<empty_collections_dto>(yaml_str), original);
 }
 
-
 TEST(schema_edge_cases_test, parses_yaml_folded_blocks_single_quotes_and_literals) {
   const std::string_view yaml_doc = R"(
 summary: >
@@ -253,7 +201,6 @@ mixed_false: False
   EXPECT_TRUE(dto.upper_true);
   EXPECT_FALSE(dto.mixed_false);
 }
-
 
 TEST(schema_edge_cases_test, throws_type_mismatch_on_overflow_invalid_uuid_date_and_enum) {
   // Переполнение std::uint8_t (300 > 255)
@@ -276,7 +223,6 @@ TEST(schema_edge_cases_test, throws_type_mismatch_on_overflow_invalid_uuid_date_
   EXPECT_THROW((void)json::decode<validation_dto>("[1, 2, 3]"), parse_error);
   EXPECT_THROW((void)yaml::decode<validation_dto>("- item1\n- item2"), type_mismatch_error);
 }
-
 
 TEST(schema_edge_cases_test, streams_single_giant_string_larger_than_chunk_and_uses_codec) {
   // Строка 25 КБ (больше 8 КБ чанка и 4 КБ порога refill)

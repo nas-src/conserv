@@ -100,7 +100,10 @@ TEST(thread_pool_executor_test, parallel_execution_across_workers) {
 
   thread_pool_executor pool(num_workers);
   std::atomic<int> completed{0};
-  std::mutex ids_mutex;
+  std::mutex active_mutex;
+  std::condition_variable active_cv;
+  int active = 0;
+  int max_active = 0;
   std::set<std::thread::id> worker_ids;
 
   auto worker_coro = [](
@@ -108,14 +111,23 @@ TEST(thread_pool_executor_test, parallel_execution_across_workers) {
     int task_index,
     std::atomic<int>& done,
     std::mutex& mtx,
+    std::condition_variable& cv,
+    int& active_count,
+    int& max_active_count,
     std::set<std::thread::id>& ids
   ) -> task {
-    int res = co_await exec.submit([&mtx, &ids, task_index]() {
+    int res = co_await exec.submit([&, task_index]() {
       {
-        std::lock_guard lock(mtx);
+        std::unique_lock lock(mtx);
         ids.insert(std::this_thread::get_id());
+        ++active_count;
+        max_active_count = std::max(max_active_count, active_count);
+        cv.notify_all();
+        cv.wait_for(lock, 200ms, [&] {
+          return max_active_count >= 2;
+        });
+        --active_count;
       }
-      std::this_thread::sleep_for(15ms);
       return task_index * 2;
     });
 
@@ -127,12 +139,22 @@ TEST(thread_pool_executor_test, parallel_execution_across_workers) {
   };
 
   for (int i = 0; i < num_tasks; ++i) {
-    loop.spawn(worker_coro(pool, i, completed, ids_mutex, worker_ids));
+    loop.spawn(worker_coro(
+      pool,
+      i,
+      completed,
+      active_mutex,
+      active_cv,
+      active,
+      max_active,
+      worker_ids
+    ));
   }
 
   loop.run();
 
   EXPECT_EQ(completed.load(), num_tasks);
+  EXPECT_GT(max_active, 1);
   EXPECT_GT(worker_ids.size(), 1u);
 }
 

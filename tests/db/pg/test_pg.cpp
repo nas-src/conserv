@@ -5,6 +5,7 @@ import conserv;
 import conserv.codec;
 import conserv.db;
 import conserv.db.pg;
+#include "test_support.hpp"
 
 using conserv::awaitable;
 using conserv::event_loop;
@@ -25,9 +26,7 @@ using conserv::db::pg::text_array;
 using conserv::db::pg::tstz_range;
 using conserv::db::pg::uuid_array;
 
-
 namespace {
-
 
 connection_config make_pg_config() {
   return connection_config{
@@ -41,58 +40,11 @@ connection_config make_pg_config() {
   };
 }
 
-
-template <typename T>
-T run_sync(awaitable<T> coro) {
-  event_loop loop;
-  std::optional<T> result;
-  std::exception_ptr err;
-
-  auto tsk = [&]() -> conserv::task {
-    try {
-      result.emplace(co_await std::move(coro));
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-
-  loop.spawn(tsk());
-  loop.run();
-  if (err) {
-    std::rethrow_exception(err);
-  }
-  return std::move(*result);
-}
-
-
-void run_sync(awaitable<void> coro) {
-  event_loop loop;
-  std::exception_ptr err;
-
-  auto tsk = [&]() -> conserv::task {
-    try {
-      co_await std::move(coro);
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-
-  loop.spawn(tsk());
-  loop.run();
-  if (err) {
-    std::rethrow_exception(err);
-  }
-}
-
-
 enum class user_role {
   guest,
   user,
   admin,
 };
-
 
 struct test_record {
   uuid                                  id;
@@ -114,14 +66,11 @@ struct test_record {
   uuid_array                            related_ids;
 };
 
-
 struct stream_num_dto {
   std::int64_t n;
 };
 
-
 } // namespace
-
 
 template <>
 struct conserv::db::type_codec<user_role> {
@@ -142,7 +91,6 @@ struct conserv::db::type_codec<user_role> {
     throw conserv::db::value_error(std::format("unknown conserv_user_role: '{}'", text));
   }
 };
-
 
 template <>
 struct conserv::db::from_row<test_record> {
@@ -169,7 +117,6 @@ struct conserv::db::from_row<test_record> {
   }
 };
 
-
 template <>
 struct conserv::db::from_row<stream_num_dto> {
   static stream_num_dto map(const conserv::db::row& r) {
@@ -178,7 +125,6 @@ struct conserv::db::from_row<stream_num_dto> {
     };
   }
 };
-
 
 class pg_integration_test : public ::testing::Test {
 protected:
@@ -194,7 +140,6 @@ protected:
     }
   }
 };
-
 
 TEST_F(pg_integration_test, reads_and_verifies_all_seeded_types_ranges_and_arrays) {
   run_sync([]() -> awaitable<void> {
@@ -303,7 +248,6 @@ TEST_F(pg_integration_test, reads_and_verifies_all_seeded_types_ranges_and_array
   }());
 }
 
-
 TEST_F(pg_integration_test, filters_by_range_and_array_parameters_and_throws_constraint_error) {
   run_sync([]() -> awaitable<void> {
     auto db = co_await connection::connect(make_pg_config());
@@ -360,7 +304,6 @@ TEST_F(pg_integration_test, filters_by_range_and_array_parameters_and_throws_con
     co_await db.close();
   }());
 }
-
 
 TEST_F(pg_integration_test, transactions_rollback_and_portal_streaming_work_together) {
   run_sync([]() -> awaitable<void> {

@@ -74,9 +74,9 @@ TEST(queue_test, async_get_suspends_until_item_arrives) {
   }(q, received));
 
   loop.spawn([](queue<std::string>& target_q) -> task {
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     co_await target_q.put("first");
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     co_await target_q.put("second");
     target_q.close();
   }(q));
@@ -109,9 +109,9 @@ TEST(queue_test, bounded_async_put_backpressure) {
     target_q.close();
   }(q, trace));
 
-  // Потребитель ждёт 15ms, убеждается, что производитель положил только 2 элемента, и вычитывает их
+  // Производитель уже запущен и приостановился на переполненной очереди:
+  // проверяем состояние детерминированно, без sleep по таймеру.
   loop.spawn([](queue<int>& target_q, std::vector<int>& out_trace) -> task {
-    co_await sleep(15ms);
     EXPECT_EQ(out_trace, (std::vector<int>{1, 2}));
     EXPECT_EQ(target_q.size(), 2u);
 
@@ -149,7 +149,7 @@ TEST(queue_test, close_drains_remaining_items_and_unblocks_waiters) {
       }
     }(target_q, put_threw_flag));
 
-    co_await sleep(10ms);
+    co_await sleep(0ms);
 
     // Закрываем очередь: ожидающий put(200) должен проснуться с std::logic_error,
     // а элемент 100 должен остаться доступным для чтения
@@ -310,7 +310,7 @@ TEST(queue_test, cancellation_of_blocked_get_and_put) {
   };
 
   auto controller = [&]() -> task {
-    co_await sleep(5ms);
+    co_await sleep(0ms);
     EXPECT_TRUE(pre_stopped_get_threw);
     EXPECT_TRUE(pre_stopped_put_threw);
 
@@ -318,15 +318,15 @@ TEST(queue_test, cancellation_of_blocked_get_and_put) {
     loop.spawn(conserv::with_stop_token(cancelled_consumer(), get_stop_src.get_token()));
     loop.spawn(valid_consumer());
 
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     get_stop_src.request_stop();
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     EXPECT_TRUE(blocked_get_cancelled);
     EXPECT_FALSE(second_consumer_got_item);
 
     // Элемент 42 должен достаться второму потребителю
     co_await q.put(42);
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     EXPECT_TRUE(second_consumer_got_item);
     EXPECT_TRUE(q.empty());
 
@@ -335,16 +335,16 @@ TEST(queue_test, cancellation_of_blocked_get_and_put) {
     loop.spawn(conserv::with_stop_token(cancelled_producer(), put_stop_src.get_token()));
     loop.spawn(valid_producer());
 
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     put_stop_src.request_stop();
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     EXPECT_TRUE(blocked_put_cancelled);
     EXPECT_FALSE(second_producer_succeeded);
 
     // Вычитываем 100 — освободившийся слот должен занять 777 (а не отменённый 999)
     auto first = co_await q.get();
     EXPECT_EQ(first, 100);
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     EXPECT_TRUE(second_producer_succeeded);
 
     auto second = co_await q.get();
@@ -383,24 +383,24 @@ TEST(queue_test, try_put_and_try_get_wake_suspended_waiters) {
   auto controller = [&]() -> task {
     // Запускаем потребителя на пустой очереди
     loop.spawn(consumer());
-    co_await sleep(10ms);
+    co_await sleep(0ms);
 
     // try_put должен напрямую передать 10 ожидающему потребителю
     EXPECT_TRUE(q.try_put(10));
     EXPECT_TRUE(q.empty());
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     EXPECT_EQ(direct_received, 10);
 
     // Заполняем единственный слот буфера и ставим производителя в ожидание
     EXPECT_TRUE(q.try_put(15));
     loop.spawn(producer());
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     EXPECT_FALSE(producer_resumed);
 
     // try_get должен забрать 15 и переложить 20 из ожидающего производителя в буфер
     EXPECT_EQ(q.try_get(), 15);
     EXPECT_EQ(q.size(), 1u);
-    co_await sleep(10ms);
+    co_await sleep(0ms);
     EXPECT_TRUE(producer_resumed);
     EXPECT_EQ(q.try_get(), 20);
 

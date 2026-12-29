@@ -3,6 +3,7 @@
 import std;
 import conserv;
 import conserv.ioc;
+#include "test_support.hpp"
 
 using conserv::awaitable;
 using conserv::event_loop;
@@ -12,64 +13,15 @@ using conserv::ioc::container;
 using conserv::ioc::provider;
 using conserv::ioc::scope;
 
-
 namespace {
-
-
-template <typename T>
-T run_sync(awaitable<T> coro) {
-  event_loop loop;
-  std::optional<T> result;
-  std::exception_ptr err;
-
-  auto tsk = [&]() -> conserv::task {
-    try {
-      result.emplace(co_await std::move(coro));
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-  loop.spawn(tsk());
-
-  loop.run();
-  if (err) {
-    std::rethrow_exception(err);
-  }
-  return std::move(*result);
-}
-
-
-void run_sync(awaitable<void> coro) {
-  event_loop loop;
-  std::exception_ptr err;
-
-  auto tsk = [&]() -> conserv::task {
-    try {
-      co_await std::move(coro);
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-
-  loop.spawn(tsk());
-  loop.run();
-  if (err) {
-    std::rethrow_exception(err);
-  }
-}
-
 
 struct app_config {
   std::string dsn;
 };
 
-
 struct external_request_info {
   int request_id;
 };
-
 
 struct db_pool {
   static inline int constructions = 0;
@@ -80,13 +32,11 @@ struct db_pool {
   }
 };
 
-
 struct async_session {
   static inline int constructions = 0;
   std::string pool_dsn;
   int req_id;
 };
-
 
 struct transient_token {
   static inline int next_id = 0;
@@ -94,7 +44,6 @@ struct transient_token {
 
   transient_token() : id(++next_id) {}
 };
-
 
 struct order_service {
   db_pool& pool;
@@ -106,11 +55,9 @@ struct order_service {
   }
 };
 
-
 struct lifo_tracker {
   std::vector<std::string>* log = nullptr;
 };
-
 
 struct step_first {
   lifo_tracker* tracker;
@@ -125,7 +72,6 @@ struct step_first {
     }
   }
 };
-
 
 struct step_second {
   step_first& first;
@@ -142,7 +88,6 @@ struct step_second {
   }
 };
 
-
 // Проверка циклических зависимостей
 struct cycle_b;
 struct cycle_a {
@@ -152,16 +97,13 @@ struct cycle_b {
   explicit cycle_b(cycle_a&) {}
 };
 
-
 // Проверка запроса request-зависимости из app-скоупа
 struct request_only_service {};
 
 // Незарегистрированный тип
 struct unregistered_service {};
 
-
 } // namespace
-
 
 template <>
 struct conserv::ioc::provider<db_pool>
@@ -208,7 +150,6 @@ struct conserv::ioc::provider<request_only_service> {
   static request_only_service create() { return {}; }
 };
 
-
 TEST(ioc_test, resolves_app_request_and_transient_lifetimes_properly) {
   db_pool::constructions = 0;
   async_session::constructions = 0;
@@ -253,7 +194,6 @@ TEST(ioc_test, resolves_app_request_and_transient_lifetimes_properly) {
   }());
 }
 
-
 TEST(ioc_test, destroys_scoped_instances_in_lifo_order) {
   std::vector<std::string> events;
   lifo_tracker tracker{&events};
@@ -273,7 +213,6 @@ TEST(ioc_test, destroys_scoped_instances_in_lifo_order) {
   }());
 }
 
-
 TEST(ioc_test, detects_circular_dependencies) {
   run_sync([]() -> awaitable<void> {
     container ioc;
@@ -283,14 +222,12 @@ TEST(ioc_test, detects_circular_dependencies) {
   }());
 }
 
-
 TEST(ioc_test, forbids_resolving_request_dependency_from_app_scope) {
   run_sync([]() -> awaitable<void> {
     container ioc;
     EXPECT_THROW(co_await ioc.get<request_only_service>(), conserv::logic_error);
   }());
 }
-
 
 TEST(ioc_test, throws_on_missing_provider_or_closed_scope) {
   run_sync([]() -> awaitable<void> {

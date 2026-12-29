@@ -16,8 +16,9 @@ namespace conserv::http::server {
 /// @brief Асинхронный экстрактор тела HTTP-запроса в формате JSON, напрямую десериализующий его в `T` без DOM.
 ///
 /// Потоково читает тело из `ctx.request_body()` через `http::bounded_read_stream`
-/// с ограничением `MaxBytes`. При превышении лимита или ошибке парсинга/схемы JSON
-/// выбрасывает `http::bad_request_error` (HTTP 400).
+/// с ограничением `MaxBytes`. При превышении лимита выбрасывает
+/// `http::payload_too_large_error` (HTTP 413); при ошибке парсинга/схемы JSON —
+/// `http::bad_request_error` (HTTP 400).
 ///
 /// @tparam T Целевой тип DTO или коллекции (поддерживаемый `conserv::schema::json::decode<T>`).
 /// @tparam MaxBytes Максимально допустимый размер тела запроса в байтах (по умолчанию 1 МБ).
@@ -44,7 +45,7 @@ public:
     try {
       co_return json_body(co_await schema::json::decode<T>(bounded));
     } catch (const length_error& err) {
-      throw bad_request_error(err.what());
+      throw payload_too_large_error(err.what());
     } catch (const schema::schema_error& err) {
       throw bad_request_error(err.what());
     }

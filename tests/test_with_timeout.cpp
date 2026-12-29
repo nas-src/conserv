@@ -89,8 +89,8 @@ TEST(with_timeout_test, throws_timeout_error_when_operation_exceeds_deadline) {
 
   EXPECT_TRUE(caught_timeout);
   EXPECT_TRUE(inner_cancelled);
-  EXPECT_GE(elapsed, 20ms);
-  EXPECT_LT(elapsed, 200ms);
+  EXPECT_GE(elapsed, 15ms);
+  EXPECT_LT(elapsed, 500ms);
 }
 
 

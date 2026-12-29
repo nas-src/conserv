@@ -5,6 +5,7 @@ import conserv;
 import conserv.db;
 import conserv.db.sqlite;
 import conserv.schema;
+#include "test_support.hpp"
 
 namespace json = conserv::schema::json;
 namespace yaml = conserv::schema::yaml;
@@ -42,41 +43,6 @@ struct user_dto {
 
   friend bool operator==(const user_dto&, const user_dto&) = default;
 };
-
-template <typename T>
-T run_sync(awaitable<T> coro) {
-  event_loop loop;
-  std::optional<T> res;
-  std::exception_ptr err;
-  auto tsk = [&]() -> conserv::task {
-    try {
-      res.emplace(co_await std::move(coro));
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-  loop.spawn(tsk());
-  loop.run();
-  if (err) std::rethrow_exception(err);
-  return std::move(*res);
-}
-
-void run_sync(awaitable<void> coro) {
-  event_loop loop;
-  std::exception_ptr err;
-  auto tsk = [&]() -> conserv::task {
-    try {
-      co_await std::move(coro);
-    } catch (...) {
-      err = std::current_exception();
-    }
-    loop.stop();
-  };
-  loop.spawn(tsk());
-  loop.run();
-  if (err) std::rethrow_exception(err);
-}
 
 } // namespace
 

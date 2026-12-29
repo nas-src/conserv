@@ -66,8 +66,10 @@ middleware_fn access_logger(access_logger_config config) {
 
     try {
       co_await next(ctx, scope);
-    } catch (const http::bad_request_error& ex) {
-      log_entry(cfg.client_error_level, static_cast<std::uint16_t>(http::status::bad_request), ex.what(), ex.location());
+    } catch (const http::http_error& ex) {
+      const auto code = static_cast<std::uint16_t>(ex.status());
+      const auto lvl = code >= 500 ? cfg.server_error_level : cfg.client_error_level;
+      log_entry(lvl, code, ex.what(), ex.location());
       throw;
     } catch (const std::exception& ex) {
       const auto* err_loc = dynamic_cast<const conserv::error_location*>(&ex);

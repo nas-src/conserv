@@ -58,6 +58,7 @@ void channel_state::fail_all(std::exception_ptr err) noexcept {
     }
     rpc = std::exchange(rpc_waiter_, nullptr);
     active_consumers = std::exchange(consumers_, {});
+    current_delivery_ = incoming_delivery_builder{};
   }
 
   if (rpc) {
@@ -82,18 +83,27 @@ void channel_state::on_method(class_id cid, std::uint16_t method_id, std::span<c
 
   // Basic.Deliver (60, 60)
   if (cid == class_id::basic && method_id == 60) {
-    std::lock_guard lock(mutex_);
-    if (current_delivery_.active) {
-      fail_all(std::make_exception_ptr(amqp_error(505, "unexpected Basic.Deliver while previous delivery incomplete")));
-      return;
+    bool unexpected = false;
+    {
+      std::lock_guard lock(mutex_);
+      if (current_delivery_.active) {
+        unexpected = true;
+      } else {
+        current_delivery_ = incoming_delivery_builder{};
+        current_delivery_.active = true;
+        current_delivery_.msg.consumer_tag = r.read_shortstr();
+        current_delivery_.msg.delivery_tag = r.read_u64();
+        current_delivery_.msg.redelivered = r.read_bool();
+        current_delivery_.msg.exchange = r.read_shortstr();
+        current_delivery_.msg.routing_key = r.read_shortstr();
+      }
     }
-    current_delivery_ = incoming_delivery_builder{};
-    current_delivery_.active = true;
-    current_delivery_.msg.consumer_tag = r.read_shortstr();
-    current_delivery_.msg.delivery_tag = r.read_u64();
-    current_delivery_.msg.redelivered = r.read_bool();
-    current_delivery_.msg.exchange = r.read_shortstr();
-    current_delivery_.msg.routing_key = r.read_shortstr();
+
+    if (unexpected) {
+      fail_all(std::make_exception_ptr(
+        amqp_error(505, "unexpected Basic.Deliver while previous delivery incomplete")
+      ));
+    }
     return;
   }
 
@@ -148,22 +158,29 @@ void channel_state::on_method(class_id cid, std::uint16_t method_id, std::span<c
 
 void channel_state::on_header(std::span<const std::byte> payload) {
   std::optional<delivery> ready_msg;
+  bool unexpected = false;
+
   {
     std::lock_guard lock(mutex_);
     if (!current_delivery_.active) {
-      fail_all(std::make_exception_ptr(amqp_error(505, "unexpected AMQP Content Header frame")));
-      return;
-    }
-    byte_reader r(payload);
-    (void)r.read_u16();
-    (void)r.read_u16();
-    current_delivery_.expected_body_size = r.read_u64();
-    current_delivery_.msg.properties = r.read_basic_properties();
+      unexpected = true;
+    } else {
+      byte_reader r(payload);
+      (void)r.read_u16();
+      (void)r.read_u16();
+      current_delivery_.expected_body_size = r.read_u64();
+      current_delivery_.msg.properties = r.read_basic_properties();
 
-    if (current_delivery_.expected_body_size == 0) {
-      ready_msg.emplace(std::move(current_delivery_.msg));
-      current_delivery_ = incoming_delivery_builder{};
+      if (current_delivery_.expected_body_size == 0) {
+        ready_msg.emplace(std::move(current_delivery_.msg));
+        current_delivery_ = incoming_delivery_builder{};
+      }
     }
+  }
+
+  if (unexpected) {
+    fail_all(std::make_exception_ptr(amqp_error(505, "unexpected AMQP Content Header frame")));
+    return;
   }
 
   if (ready_msg.has_value()) {
@@ -174,21 +191,39 @@ void channel_state::on_header(std::span<const std::byte> payload) {
 
 void channel_state::on_body(std::span<const std::byte> payload) {
   std::optional<delivery> ready_msg;
+  bool unexpected = false;
+  bool oversized = false;
+
   {
     std::lock_guard lock(mutex_);
     if (!current_delivery_.active) {
-      fail_all(std::make_exception_ptr(amqp_error(505, "unexpected AMQP Content Body frame")));
-      return;
-    }
-    current_delivery_.msg.body.append(
-      reinterpret_cast<const char*>(payload.data()),
-      payload.size()
-    );
+      unexpected = true;
+    } else if (
+      payload.size() > current_delivery_.expected_body_size
+      || current_delivery_.msg.body.size()
+           > current_delivery_.expected_body_size - payload.size()
+    ) {
+      oversized = true;
+    } else {
+      current_delivery_.msg.body.append(
+        reinterpret_cast<const char*>(payload.data()),
+        payload.size()
+      );
 
-    if (current_delivery_.msg.body.size() >= current_delivery_.expected_body_size) {
-      ready_msg.emplace(std::move(current_delivery_.msg));
-      current_delivery_ = incoming_delivery_builder{};
+      if (current_delivery_.msg.body.size() == current_delivery_.expected_body_size) {
+        ready_msg.emplace(std::move(current_delivery_.msg));
+        current_delivery_ = incoming_delivery_builder{};
+      }
     }
+  }
+
+  if (unexpected) {
+    fail_all(std::make_exception_ptr(amqp_error(505, "unexpected AMQP Content Body frame")));
+    return;
+  }
+  if (oversized) {
+    fail_all(std::make_exception_ptr(amqp_error(505, "AMQP Content Body exceeds declared body size")));
+    return;
   }
 
   if (ready_msg.has_value()) {
@@ -342,7 +377,11 @@ void connection_state::set_negotiated(std::uint16_t ch_max, std::uint32_t f_max,
   heartbeat_ = hb;
 
   const std::chrono::milliseconds effective_read_timeout =
-    custom_read_timeout_.value_or(std::chrono::milliseconds{0});
+    custom_read_timeout_.value_or(
+      hb.count() > 0
+        ? std::chrono::duration_cast<std::chrono::milliseconds>(hb * 2)
+        : std::chrono::milliseconds{0}
+    );
   timed_stream_ = io::timeout_rw_stream(stream_, effective_read_timeout, write_timeout_);
 }
 

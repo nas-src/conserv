@@ -53,7 +53,7 @@ private:
 
 private:
   file_sink_options opts_{};
-  std::ofstream     stream_{};
+  std::ofstream     stream_;
   std::uint64_t     current_size_ = 0;
 };
 

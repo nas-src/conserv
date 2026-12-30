@@ -84,8 +84,8 @@ public:
     struct task_awaiter {
       thread_pool_executor&      pool;
       std::function<void()>      work;
-      std::exception_ptr         exception{};
-      std::optional<stored_type> result{};
+      std::exception_ptr         exception;
+      std::optional<stored_type> result;
 
       bool await_ready() const noexcept {
         return false;

@@ -55,6 +55,9 @@ sse_writer& sse_writer::operator=(sse_writer&& rhs) noexcept {
 
 
 awaitable<void> sse_writer::send(const sse_event& ev) {
+  if (body_out_ == nullptr) {
+    throw logic_error("sse_writer is moved-from");
+  }
   format_sse_fields(ev.data, ev.event, ev.id, ev.retry);
   co_await body_out_->write_all(std::as_bytes(std::span{buf_}));
   co_await body_out_->flush();
@@ -62,6 +65,9 @@ awaitable<void> sse_writer::send(const sse_event& ev) {
 
 
 awaitable<void> sse_writer::send(std::string_view data, std::string_view event, std::string_view id) {
+  if (body_out_ == nullptr) {
+    throw logic_error("sse_writer is moved-from");
+  }
   format_sse_fields(data, event, id, std::nullopt);
   co_await body_out_->write_all(std::as_bytes(std::span{buf_}));
   co_await body_out_->flush();
@@ -69,6 +75,9 @@ awaitable<void> sse_writer::send(std::string_view data, std::string_view event, 
 
 
 awaitable<void> sse_writer::comment(std::string_view text) {
+  if (body_out_ == nullptr) {
+    throw logic_error("sse_writer is moved-from");
+  }
   buf_.clear();
   buf_.append(": ");
   buf_.append(text);

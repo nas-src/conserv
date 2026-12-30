@@ -29,6 +29,7 @@ add_executable(conserv_tests
   io/test_generator_stream.cpp
   io/test_ip_address.cpp
   io/test_tcp.cpp
+  io/test_timeout_stream.cpp
   ioc/test_container.cpp
   jwt/test_jwt.cpp
   log/test_log.cpp
@@ -55,6 +56,13 @@ if(CONSERV_WITH_SQLITE)
     PRIVATE
       db/sqlite/test_sqlite.cpp
       schema/test_schema_sqlite.cpp
+  )
+endif()
+
+if(CONSERV_WITH_TLS)
+  target_sources(conserv_tests
+    PRIVATE
+      tls/test_tls.cpp
   )
 endif()
 

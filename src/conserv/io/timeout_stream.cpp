@@ -1,7 +1,3 @@
-module;
-
-#include <cassert>
-
 module conserv.io;
 
 import std;
@@ -34,7 +30,9 @@ timeout_read_stream& timeout_read_stream::operator=(timeout_read_stream&& rhs) n
 
 
 awaitable<std::size_t> timeout_read_stream::read(std::span<std::byte> buffer) {
-  assert(inner_);
+  if (inner_ == nullptr) {
+    throw logic_error("timeout_read_stream is not attached to an inner stream");
+  }
   if (timeout_ <= std::chrono::milliseconds::zero()) {
     return inner_->read(buffer);
   }
@@ -64,7 +62,9 @@ timeout_write_stream& timeout_write_stream::operator=(timeout_write_stream&& rhs
 
 
 awaitable<std::size_t> timeout_write_stream::write(std::span<const std::byte> buffer) {
-  assert(inner_);
+  if (inner_ == nullptr) {
+    throw logic_error("timeout_write_stream is not attached to an inner stream");
+  }
   if (timeout_ <= std::chrono::milliseconds::zero()) {
     return inner_->write(buffer);
   }
@@ -73,7 +73,9 @@ awaitable<std::size_t> timeout_write_stream::write(std::span<const std::byte> bu
 
 
 awaitable<void> timeout_write_stream::flush() {
-  assert(inner_);
+  if (inner_ == nullptr) {
+    throw logic_error("timeout_write_stream is not attached to an inner stream");
+  }
   if (timeout_ <= std::chrono::milliseconds::zero()) {
     co_await inner_->flush();
   } else {
@@ -118,7 +120,9 @@ timeout_rw_stream& timeout_rw_stream::operator=(timeout_rw_stream&& rhs) noexcep
 
 
 awaitable<std::size_t> timeout_rw_stream::read(std::span<std::byte> buffer) {
-  assert(inner_);
+  if (inner_ == nullptr) {
+    throw logic_error("timeout_rw_stream is not attached to an inner stream");
+  }
   if (read_timeout_ <= std::chrono::milliseconds::zero()) {
     return inner_->read(buffer);
   }
@@ -127,7 +131,9 @@ awaitable<std::size_t> timeout_rw_stream::read(std::span<std::byte> buffer) {
 
 
 awaitable<std::size_t> timeout_rw_stream::write(std::span<const std::byte> buffer) {
-  assert(inner_);
+  if (inner_ == nullptr) {
+    throw logic_error("timeout_rw_stream is not attached to an inner stream");
+  }
   if (write_timeout_ <= std::chrono::milliseconds::zero()) {
     return inner_->write(buffer);
   }
@@ -136,7 +142,9 @@ awaitable<std::size_t> timeout_rw_stream::write(std::span<const std::byte> buffe
 
 
 awaitable<void> timeout_rw_stream::flush() {
-  assert(inner_);
+  if (inner_ == nullptr) {
+    throw logic_error("timeout_rw_stream is not attached to an inner stream");
+  }
   if (write_timeout_ <= std::chrono::milliseconds::zero()) {
     co_await inner_->flush();
   } else {

@@ -98,8 +98,8 @@ private:
   std::string*             str_dst_ = nullptr;
   io::write_stream*        stream_dst_ = nullptr;
   encode_options           opts_{};
-  std::string              chunk_buf_{};
-  std::vector<scope_state> stack_{};
+  std::string              chunk_buf_;
+  std::vector<scope_state> stack_;
   bool                     expecting_value_after_key_ = false;
 };
 
@@ -195,14 +195,14 @@ private:
   std::string scan_number_token(bool& out_is_float);
 
 private:
-  std::string_view             mem_src_{};
+  std::string_view             mem_src_;
   io::read_stream*             stream_src_ = nullptr;
-  std::string                  buf_{};
+  std::string                  buf_;
   std::size_t                  pos_ = 0;
   bool                         stream_eof_ = false;
   std::size_t                  line_ = 1;
   std::size_t                  col_ = 1;
-  std::vector<container_state> stack_{};
+  std::vector<container_state> stack_;
 };
 
 

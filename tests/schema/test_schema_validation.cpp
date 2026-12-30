@@ -181,6 +181,7 @@ TEST(schema_validation_test, accepts_valid_dto_in_json_yaml_and_stream) {
   EXPECT_EQ(yaml::decode<account_dto>(yaml_str), dto);
 }
 
+
 TEST(schema_validation_test, skips_validators_on_nullopt_and_validates_defaults) {
   // promo_code отсутствует (std::nullopt) -> валидаторы min_len/regex не срабатывают
   // age, discount, invite_code отсутствуют -> используются валидные значения по умолчанию
@@ -204,6 +205,7 @@ TEST(schema_validation_test, skips_validators_on_nullopt_and_validates_defaults)
     EXPECT_EQ(err.field_name(), "port");
   }
 }
+
 
 TEST(schema_validation_test, rejects_invalid_fields_with_field_name_and_reason) {
   auto expect_field_error = [](std::string_view payload, std::string_view expected_field, std::string_view expected_substr = "") {
@@ -245,6 +247,7 @@ TEST(schema_validation_test, rejects_invalid_fields_with_field_name_and_reason) 
   expect_field_error(R"({"username": "alice", "roles": ["user"], "invite_code": "BAD-123"})", "invite_code", "must start with ORG-");
   expect_field_error(R"({"username": "alice", "roles": ["user"], "invite_code": "ORG-12345"})", "invite_code", "constraint check failed");
 }
+
 
 TEST(schema_validation_test, validates_whole_object_and_preserves_exception_hierarchy) {
   using conserv::schema::validation_error;

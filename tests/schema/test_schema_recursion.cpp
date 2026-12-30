@@ -58,7 +58,7 @@ public:
   const std::string& str() const noexcept { return data_; }
 
 private:
-  std::string data_{};
+  std::string data_;
   std::size_t pos_ = 0;
 };
 
@@ -143,6 +143,7 @@ TEST(schema_recursion_test, roundtrips_binary_tree_with_unique_and_shared_ptrs) 
   );
 }
 
+
 TEST(schema_recursion_test, roundtrips_n_ary_tree_via_vector_in_json_and_yaml) {
   const category_node_dto tree{
     .title = "Electronics",
@@ -167,6 +168,7 @@ TEST(schema_recursion_test, roundtrips_n_ary_tree_via_vector_in_json_and_yaml) {
   const std::string yaml_str = yaml::encode(tree);
   EXPECT_EQ(yaml::decode<category_node_dto>(yaml_str), tree);
 }
+
 
 TEST(schema_recursion_test, enforces_max_recursion_depth_on_encode_and_decode) {
   // Строим цепочку длиной max_recursion_depth + 2 (превышает допустимый лимит вложенности)

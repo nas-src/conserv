@@ -91,6 +91,7 @@ TEST(body_stream_test, empty_read_stream_immediately_eof) {
   }());
 }
 
+
 TEST(body_stream_test, empty_write_stream_discards_data) {
   empty_write_stream stream;
 
@@ -99,6 +100,7 @@ TEST(body_stream_test, empty_write_stream_discards_data) {
     EXPECT_EQ(co_await stream.write(payload), payload.size());
   }());
 }
+
 
 TEST(body_stream_test, fixed_read_stream_isolates_body_and_preserves_keep_alive_tail) {
   const std::string wire = "Hello, HTTP!GET /next HTTP/1.1\r\n";
@@ -121,6 +123,7 @@ TEST(body_stream_test, fixed_read_stream_isolates_body_and_preserves_keep_alive_
   }());
 }
 
+
 TEST(body_stream_test, fixed_read_stream_throws_on_unexpected_eof) {
   mock_read_stream raw("short", 10);
   buffered_read_stream reader(raw, 64);
@@ -133,6 +136,7 @@ TEST(body_stream_test, fixed_read_stream_throws_on_unexpected_eof) {
     conserv::system_error
   );
 }
+
 
 TEST(body_stream_test, chunked_read_stream_with_extensions_trailers_and_keep_alive) {
   const std::string wire =
@@ -163,6 +167,7 @@ TEST(body_stream_test, chunked_read_stream_with_extensions_trailers_and_keep_ali
     EXPECT_EQ(next_req, "DELETE /item HTTP/1.1\r\n");
   }());
 }
+
 
 TEST(body_stream_test, chunked_read_stream_invalid_formats_throw) {
   {
@@ -199,6 +204,7 @@ TEST(body_stream_test, chunked_read_stream_invalid_formats_throw) {
   }
 }
 
+
 TEST(body_stream_test, fixed_write_stream_tracks_completion_and_enforces_limit) {
   mock_write_stream raw;
   buffered_write_stream writer(raw, 64);
@@ -222,6 +228,7 @@ TEST(body_stream_test, fixed_write_stream_tracks_completion_and_enforces_limit) 
     EXPECT_EQ(raw.written(), "1234567890");
   }());
 }
+
 
 TEST(body_stream_test, chunked_write_stream_encoding_and_finish) {
   mock_write_stream raw;
@@ -251,6 +258,7 @@ TEST(body_stream_test, chunked_write_stream_encoding_and_finish) {
   }());
 }
 
+
 TEST(body_stream_test, chunked_write_to_chunked_read_round_trip) {
   mock_write_stream wire_out;
   buffered_write_stream writer(wire_out, 32);
@@ -277,4 +285,108 @@ TEST(body_stream_test, chunked_write_to_chunked_read_round_trip) {
   const std::string result = run_sync(read_all_text(chunk_reader, 5));
   EXPECT_EQ(result, R"(Line 1: {"status": "ok", "items": [1, 2, 3, 4, 5]})");
   EXPECT_TRUE(chunk_reader.eof());
+}
+
+
+TEST(body_stream_test, fixed_read_stream_move_semantics) {
+  mock_read_stream raw("Hello", 10);
+  buffered_read_stream reader(raw, 16);
+  fixed_read_stream body(reader, 5);
+
+  fixed_read_stream moved(std::move(body));
+  EXPECT_THROW(run_sync([&]() -> awaitable<void> {
+    std::array<std::byte, 1> buf{};
+    (void)co_await body.read(buf);
+  }()), conserv::logic_error);
+
+  fixed_read_stream target(reader, 1);
+  target = std::move(moved);
+  EXPECT_EQ(run_sync(read_all_text(target, 2)), "Hello");
+  EXPECT_TRUE(target.eof());
+}
+
+
+TEST(body_stream_test, bounded_read_stream_move_semantics) {
+  mock_read_stream raw("abcdef", 10);
+  buffered_read_stream reader(raw, 16);
+  bounded_read_stream body(reader, 4);
+
+  bounded_read_stream moved(std::move(body));
+  EXPECT_THROW(run_sync([&]() -> awaitable<void> {
+    std::array<std::byte, 1> buf{};
+    (void)co_await body.read(buf);
+  }()), conserv::logic_error);
+
+  bounded_read_stream target(reader, 0);
+  target = std::move(moved);
+  run_sync([&]() -> awaitable<void> {
+    std::array<std::byte, 4> buf{};
+    EXPECT_EQ(co_await target.read(buf), 4u);
+  }());
+  EXPECT_EQ(target.bytes_read(), 4u);
+}
+
+
+TEST(body_stream_test, chunked_read_stream_move_semantics) {
+  mock_read_stream raw("2\r\nHi\r\n0\r\n\r\n", 4);
+  buffered_read_stream reader(raw, 16);
+  chunked_read_stream body(reader);
+
+  chunked_read_stream moved(std::move(body));
+  EXPECT_THROW(run_sync([&]() -> awaitable<void> {
+    std::array<std::byte, 1> buf{};
+    (void)co_await body.read(buf);
+  }()), conserv::logic_error);
+
+  chunked_read_stream target(reader);
+  target = std::move(moved);
+  EXPECT_EQ(run_sync(read_all_text(target, 2)), "Hi");
+  EXPECT_TRUE(target.eof());
+}
+
+
+TEST(body_stream_test, fixed_write_stream_move_semantics) {
+  mock_write_stream raw;
+  buffered_write_stream writer(raw, 16);
+  fixed_write_stream body(writer, 3);
+
+  fixed_write_stream moved(std::move(body));
+  EXPECT_THROW(run_sync([&]() -> awaitable<void> {
+    co_await body.write(as_const_bytes("a"));
+  }()), conserv::logic_error);
+  EXPECT_THROW(run_sync([&]() -> awaitable<void> {
+    co_await body.flush();
+  }()), conserv::logic_error);
+
+  fixed_write_stream target(writer, 1);
+  target = std::move(moved);
+  run_sync([&]() -> awaitable<void> {
+    co_await target.write_all(as_const_bytes("abc"));
+    co_await target.flush();
+  }());
+  EXPECT_TRUE(target.is_complete());
+  EXPECT_EQ(raw.written(), "abc");
+}
+
+
+TEST(body_stream_test, chunked_write_stream_move_semantics) {
+  mock_write_stream raw;
+  buffered_write_stream writer(raw, 16);
+  chunked_write_stream body(writer);
+
+  chunked_write_stream moved(std::move(body));
+  EXPECT_THROW(run_sync([&]() -> awaitable<void> {
+    co_await body.write(as_const_bytes("Hi"));
+  }()), conserv::logic_error);
+  EXPECT_THROW(run_sync([&]() -> awaitable<void> {
+    co_await body.finish();
+  }()), conserv::logic_error);
+
+  chunked_write_stream target(writer);
+  target = std::move(moved);
+  run_sync([&]() -> awaitable<void> {
+    co_await target.write_all(as_const_bytes("Hi"));
+    co_await target.finish();
+  }());
+  EXPECT_EQ(raw.written(), "2\r\nHi\r\n0\r\n\r\n");
 }

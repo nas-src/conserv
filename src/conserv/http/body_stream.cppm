@@ -51,10 +51,10 @@ public:
   fixed_read_stream& operator=(const fixed_read_stream&) = delete;
 
   /// @brief Конструктор перемещения.
-  fixed_read_stream(fixed_read_stream&&) noexcept = default;
+  fixed_read_stream(fixed_read_stream&& rhs) noexcept;
 
   /// @brief Оператор перемещающего присваивания.
-  fixed_read_stream& operator=(fixed_read_stream&&) noexcept = default;
+  fixed_read_stream& operator=(fixed_read_stream&& rhs) noexcept;
 
   /// @brief Асинхронно читает очередную порцию байт тела в пределах оставшейся длины.
   /// @param buffer Буфер для записи прочитанных данных.
@@ -87,8 +87,8 @@ public:
   bounded_read_stream(const bounded_read_stream&) = delete;
   bounded_read_stream& operator=(const bounded_read_stream&) = delete;
 
-  bounded_read_stream(bounded_read_stream&&) noexcept = default;
-  bounded_read_stream& operator=(bounded_read_stream&&) noexcept = default;
+  bounded_read_stream(bounded_read_stream&& rhs) noexcept;
+  bounded_read_stream& operator=(bounded_read_stream&& rhs) noexcept;
 
   /// @brief Возвращает количество байт, уже прочитанных через обёртку.
   std::size_t bytes_read() const noexcept;
@@ -123,10 +123,10 @@ public:
   chunked_read_stream& operator=(const chunked_read_stream&) = delete;
 
   /// @brief Конструктор перемещения.
-  chunked_read_stream(chunked_read_stream&&) noexcept = default;
+  chunked_read_stream(chunked_read_stream&& rhs) noexcept;
 
   /// @brief Оператор перемещающего присваивания.
-  chunked_read_stream& operator=(chunked_read_stream&&) noexcept = default;
+  chunked_read_stream& operator=(chunked_read_stream&& rhs) noexcept;
 
   /// @brief Асинхронно читает очередную порцию декодированных данных из чанков.
   /// @param buffer Буфер для записи декодированных байт.
@@ -195,10 +195,10 @@ public:
   fixed_write_stream& operator=(const fixed_write_stream&) = delete;
 
   /// @brief Конструктор перемещения.
-  fixed_write_stream(fixed_write_stream&&) noexcept = default;
+  fixed_write_stream(fixed_write_stream&& rhs) noexcept;
 
   /// @brief Оператор перемещающего присваивания.
-  fixed_write_stream& operator=(fixed_write_stream&&) noexcept = default;
+  fixed_write_stream& operator=(fixed_write_stream&& rhs) noexcept;
 
   /// @brief Асинхронно записывает данные в поток в пределах оставшейся длины.
   /// @param buffer Буфер данных для отправки.
@@ -236,10 +236,10 @@ public:
   chunked_write_stream& operator=(const chunked_write_stream&) = delete;
 
   /// @brief Конструктор перемещения.
-  chunked_write_stream(chunked_write_stream&&) noexcept = default;
+  chunked_write_stream(chunked_write_stream&& rhs) noexcept;
 
   /// @brief Оператор перемещающего присваивания.
-  chunked_write_stream& operator=(chunked_write_stream&&) noexcept = default;
+  chunked_write_stream& operator=(chunked_write_stream&& rhs) noexcept;
 
   /// @brief Асинхронно записывает очередной чанк данных в поток.
   ///

@@ -18,7 +18,8 @@ namespace conserv::io {
 /// делегируются напрямую во внутренний поток без накладных расходов на таймер.
 ///
 /// @note Не владеет внутренним потоком `inner` — его время жизни должно превышать
-///       время жизни обёртки.
+///       время жизни обёртки. Операции над перемещённым или созданным по умолчанию
+///       объектом без привязанного потока выбрасывают `conserv::logic_error`.
 ///
 /// @code
 /// conserv::io::timeout_read_stream timed_in(tcp_socket, std::chrono::seconds{5});
@@ -52,7 +53,7 @@ public:
 
 private:
   read_stream*              inner_ = nullptr;
-  std::chrono::milliseconds timeout_;
+  std::chrono::milliseconds timeout_{};
 };
 
 
@@ -66,7 +67,8 @@ private:
 /// делегируются напрямую во внутренний поток без накладных расходов на таймер.
 ///
 /// @note Не владеет внутренним потоком `inner` — его время жизни должно превышать
-///       время жизни обёртки.
+///       время жизни обёртки. Операции над перемещённым или созданным по умолчанию
+///       объектом без привязанного потока выбрасывают `conserv::logic_error`.
 ///
 /// @code
 /// conserv::io::timeout_write_stream timed_out(tcp_socket, std::chrono::seconds{3});
@@ -102,7 +104,7 @@ public:
 
 private:
   write_stream*             inner_ = nullptr;
-  std::chrono::milliseconds timeout_;
+  std::chrono::milliseconds timeout_{};
 };
 
 
@@ -116,7 +118,8 @@ private:
 /// из разных корутин, если это поддерживается внутренним потоком `inner`.
 ///
 /// @note Не владеет внутренним потоком `inner` — его время жизни должно превышать
-///       время жизни обёртки.
+///       время жизни обёртки. Операции над перемещённым или созданным по умолчанию
+///       объектом без привязанного потока выбрасывают `conserv::logic_error`.
 ///
 /// @code
 /// conserv::io::timeout_rw_stream stream(
@@ -175,8 +178,8 @@ public:
 
 private:
   rw_stream*                inner_ = nullptr;
-  std::chrono::milliseconds read_timeout_;
-  std::chrono::milliseconds write_timeout_;
+  std::chrono::milliseconds read_timeout_{};
+  std::chrono::milliseconds write_timeout_{};
 };
 
 

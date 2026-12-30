@@ -67,7 +67,7 @@ public:
   const std::string& str() const noexcept { return data_; }
 
 private:
-  std::string data_{};
+  std::string data_;
   std::size_t read_pos_ = 0;
   std::size_t max_read_step_ = 512;
   std::size_t write_calls_ = 0;
@@ -134,6 +134,7 @@ TEST(schema_json_test, decodes_primitives_escapes_utf16_surrogates_and_skips_unk
   EXPECT_EQ(json::decode<json_sample_dto>(pretty), dto);
 }
 
+
 TEST(schema_json_test, streams_large_payload_in_chunks_over_io_streams) {
   std::vector<log_entry_dto> entries;
   entries.reserve(500);
@@ -154,6 +155,7 @@ TEST(schema_json_test, streams_large_payload_in_chunks_over_io_streams) {
   const auto decoded = run_sync(json::decode<std::vector<log_entry_dto>>(stream));
   EXPECT_EQ(decoded, entries);
 }
+
 
 TEST(schema_json_test, reports_line_and_column_on_syntax_errors_and_rejects_nan) {
   const std::string_view bad_json = "{\n  \"id\": 1,\n  \"message\": 012\n}";

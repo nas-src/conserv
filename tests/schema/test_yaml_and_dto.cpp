@@ -66,7 +66,7 @@ public:
   const std::string& str() const noexcept { return data_; }
 
 private:
-  std::string data_{};
+  std::string data_;
   std::size_t pos_ = 0;
 };
 
@@ -156,6 +156,7 @@ TEST(schema_dto_test, roundtrips_same_dto_across_json_and_yaml_zero_dom) {
   const auto streamed_yaml = run_sync(yaml::decode<app_config_dto>(yaml_stream));
   EXPECT_EQ(streamed_yaml, from_yaml);
 }
+
 
 TEST(schema_yaml_test, parses_comments_multiline_blocks_unknown_fields_and_errors) {
   const std::string_view yaml_doc = R"(

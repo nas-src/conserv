@@ -125,10 +125,10 @@ private:
     using stop_callback = std::stop_callback<std::function<void()>>;
 
     event_loop*                  loop = nullptr;     ///< Цикл событий для возобновления корутины.
-    std::coroutine_handle<>      coroutine{};        ///< Дескриптор приостановленной корутины.
+    std::coroutine_handle<>      coroutine;        ///< Дескриптор приостановленной корутины.
     std::atomic<bool>            decided{false};     ///< Арбитр однократного решения «кто возобновляет».
     bool                         cancelled = false;  ///< Флаг отмены (меняется только под `mutex_` до извлечения из списка).
-    std::optional<stop_callback> cancel_hook{};      ///< Крючок кооперативной отмены.
+    std::optional<stop_callback> cancel_hook;      ///< Крючок кооперативной отмены.
   };
 
   /// @brief Объект ожидания (`awaiter`) для асинхронного захвата разрешения.

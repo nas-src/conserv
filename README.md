@@ -14,7 +14,8 @@ An asynchronous **C++23** library built around C++20/23 coroutines and C++ modul
 | --- | --- |
 | **`conserv`** | Multi-threaded event loop `event_loop` (`kqueue` on macOS, `epoll` on Linux), worker runner `loop_runner`, lazy coroutines `task` / `awaitable<T>`, async generators `generator<T>`, cooperative cancellation (`std::stop_token`, `with_stop_token`, `with_timeout`), timers `sleep`, `semaphore`, `mutex`, `queue<T>`, OS signals `signal_set`, `thread_pool_executor`, and `uuid` (v4 / v7). |
 | **`conserv.io`** | Non-blocking streams and sockets: `tcp_listener`, `tcp_stream`, `buffered_read_stream`, `buffered_write_stream`, `timeout_rw_stream`, `file_stream`, `generator_stream`. |
-| **`conserv.http` / `conserv.http.server`** | HTTP/1.1 parser and server with a radix-tree router, route groups, middleware, typed extractors (`path_param`, `query_param`, `header_param`, `json_body`), IoC parameter injection, `access_logger`, static file serving (`serve_static`), and Server-Sent Events (`sse_writer`). |
+| **`conserv.http` / `conserv.http.server`** | HTTP/1.1 parser and server with a radix-tree router, route groups, middleware, typed extractors (`path_param`, `query_param`, `header_param`, `json_body`), IoC parameter injection, `access_logger`, static file serving (`serve_static`), optional TLS (`conserv.tls`), and Server-Sent Events (`sse_writer`). |
+| **`conserv.tls`** | Asynchronous TLS streams over `io::rw_stream`: typed `client_context` / `server_context`, `ssl_stream::connect` / `accept`, ALPN, hostname/CA verification, mTLS, and graceful `close_notify` shutdown. OpenSSL backend is optional (`-DCONSERV_WITH_TLS=ON`). |
 | **`conserv.schema`** | Zero-DOM serialization, deserialization, and declarative DTO validation for JSON, YAML, DB columns (`schema::db`), and dynamic `schema::value`. |
 | **`conserv.ioc`** | Type-safe DI container with `scope::app`, `scope::request`, and `scope::transient`. |
 | **`conserv.db` / `conserv.db.pg` / `conserv.db.sqlite`** | Async drivers and connection pools for PostgreSQL; SQLite is optional (`-DCONSERV_WITH_SQLITE=ON`). |
@@ -27,6 +28,7 @@ An asynchronous **C++23** library built around C++20/23 coroutines and C++ modul
 * **Compiler:** Clang 20+ with `libc++` and `import std;` support
 * **Build system:** CMake 3.30+ and Ninja
 * **Optional:** SQLite (`libsqlite3-dev` / `sqlite`), enabled with `-DCONSERV_WITH_SQLITE=ON` (default: `OFF`)
+* **Optional:** OpenSSL 3.0+ for the `conserv.tls` backend, enabled with `-DCONSERV_WITH_TLS=ON` (default: `OFF`)
 
 ## Build
 
@@ -140,7 +142,8 @@ Import only what you use; every module builds on `conserv` for core types.
 * `conserv` — core only (standard library)
 * `conserv.io`, `conserv.ioc`, `conserv.codec`, `conserv.crypto`, `conserv.log`, `conserv.db` — depend on `conserv`
 * `conserv.http` — `conserv`, `conserv.io`
-* `conserv.http.server` — `conserv`, `conserv.http`, `conserv.io`, `conserv.schema`, `conserv.ioc`, `conserv.log`
+* `conserv.http.server` — `conserv`, `conserv.http`, `conserv.io`, `conserv.tls`, `conserv.schema`, `conserv.ioc`, `conserv.log`
+* `conserv.tls` — `conserv`, `conserv.io` (backend implementation requires OpenSSL 3.0+ when `CONSERV_WITH_TLS=ON`)
 * `conserv.schema` — `conserv`, `conserv.io`, `conserv.db`
 * `conserv.db.pg` — `conserv`, `conserv.io`, `conserv.db`, `conserv.crypto`
 * `conserv.db.sqlite` — `conserv`, `conserv.db` (optional, `-DCONSERV_WITH_SQLITE=ON`)
@@ -164,6 +167,7 @@ ctest --preset linux-debug
 * Keep the kqueue and epoll implementations in sync when changing event loop, TCP, or signal handling.
 * PostgreSQL driver connects to an external PostgreSQL server and requires it at runtime.
 * SQLite is optional and disabled by default; SQLite test sources are compiled only when `CONSERV_WITH_SQLITE=ON`.
+* TLS is optional and disabled by default; `conserv.tls` API is always available, but without `CONSERV_WITH_TLS=ON` context creation throws `error` with kind `backend_unavailable`. With the OpenSSL backend enabled, OpenSSL 3.0+ can be linked statically (including with musl using `no-shared` / `no-module`).
 
 ## More Examples
 

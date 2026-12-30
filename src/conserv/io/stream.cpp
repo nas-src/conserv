@@ -57,13 +57,13 @@ awaitable<std::uint64_t> copy(read_stream& src, write_stream& dst, std::span<std
 
 
 awaitable<std::uint64_t> copy(read_stream& src, write_stream& dst) {
-  std::array<std::byte, 16 * 1024> buffer{};
+  std::array<std::byte, 16 * 1024> buffer;
   co_return co_await copy(src, dst, buffer);
 }
 
 
 awaitable<std::uint64_t> copy_n(read_stream& src, write_stream& dst, std::uint64_t max_bytes) {
-  std::array<std::byte, 16 * 1024> buffer{};
+  std::array<std::byte, 16 * 1024> buffer;
   std::uint64_t remaining = max_bytes;
   std::uint64_t total = 0;
 

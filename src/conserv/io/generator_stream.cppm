@@ -43,6 +43,15 @@ public:
     : gen_(std::move(gen)) {
   }
 
+  generator_stream(const generator_stream&) = delete;
+  generator_stream& operator=(const generator_stream&) = delete;
+
+  /// @brief Конструктор перемещения.
+  generator_stream(generator_stream&& rhs) noexcept = default;
+
+  /// @brief Оператор перемещающего присваивания.
+  generator_stream& operator=(generator_stream&& rhs) noexcept = default;
+
   /// @brief Считывает очередную порцию байтов из генератора в предоставленный буфер `buffer`.
   /// @param buffer Целевой буфер для записи прочитанных данных.
   /// @return Количество прочитанных байт (`> 0`), либо `0`, если генератор исчерпан (`EOF`)

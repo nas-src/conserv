@@ -82,6 +82,11 @@ target_sources(conserv
       conserv/schema/validation.cppm
       conserv/schema/value.cppm
       conserv/schema/yaml.cppm
+      conserv/tls/config.cppm
+      conserv/tls/context.cppm
+      conserv/tls/error.cppm
+      conserv/tls/stream.cppm
+      conserv/tls/tls.cppm
       conserv/awaitable.cppm
       conserv/conserv.cppm
       conserv/error.cppm
@@ -111,6 +116,7 @@ target_sources(conserv
       conserv/amqp/state.cppm
       conserv/db/pg/auth.cppm
       conserv/db/pg/connection_impl.cppm
+      conserv/tls/backend.cppm
 
   PRIVATE
     conserv/amqp/channel.cpp
@@ -156,6 +162,8 @@ target_sources(conserv
     conserv/schema/json.cpp
     conserv/schema/value.cpp
     conserv/schema/yaml.cpp
+    conserv/tls/context.cpp
+    conserv/tls/stream.cpp
     conserv/event_loop.cpp
     conserv/loop_runner.cpp
     conserv/semaphore.cpp
@@ -164,6 +172,19 @@ target_sources(conserv
     conserv/timer_heap.cpp
     conserv/uuid.cpp
 )
+
+if(CONSERV_WITH_TLS)
+  target_sources(conserv
+    PRIVATE
+      conserv/tls/openssl_backend.cpp
+  )
+  target_link_libraries(conserv PRIVATE OpenSSL::SSL OpenSSL::Crypto)
+else()
+  target_sources(conserv
+    PRIVATE
+      conserv/tls/backend_null.cpp
+  )
+endif()
 
 if(CONSERV_WITH_SQLITE)
   target_sources(conserv
@@ -185,7 +206,11 @@ if(CONSERV_WITH_SQLITE)
       conserv/db/sqlite/pool.cpp
       conserv/db/sqlite/transaction.cpp
   )
-  target_link_libraries(conserv PRIVATE SQLite3::SQLite3)
+  if(TARGET SQLite3::SQLite3)
+    target_link_libraries(conserv PRIVATE SQLite3::SQLite3)
+  else()
+    target_link_libraries(conserv PRIVATE SQLite::SQLite3)
+  endif()
 endif()
 
 if(APPLE)

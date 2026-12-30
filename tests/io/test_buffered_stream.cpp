@@ -109,6 +109,7 @@ TEST(buffered_read_stream_test, basic_read_and_buffering) {
   }());
 }
 
+
 TEST(buffered_read_stream_test, read_until_split_delimiter_and_keep_alive_tail) {
   // Читаем по 3 байта за раз, чтобы разделитель "\r\n\r\n" гарантированно разорвался между чанками
   const std::string raw_stream =
@@ -133,6 +134,7 @@ TEST(buffered_read_stream_test, read_until_split_delimiter_and_keep_alive_tail) 
   }());
 }
 
+
 TEST(buffered_read_stream_test, compact_on_partial_consume_and_fill) {
   // Маленький буфер (8 байт) для проверки сдвига данных (compact)
   mock_read_stream inner("1234567890abcdef", 4);
@@ -155,6 +157,7 @@ TEST(buffered_read_stream_test, compact_on_partial_consume_and_fill) {
   }());
 }
 
+
 TEST(buffered_read_stream_test, read_until_grows_buffer_beyond_capacity) {
   const std::string raw =
     "GET / HTTP/1.1\r\nHost: example.com\r\nX-Long: "
@@ -176,6 +179,7 @@ TEST(buffered_read_stream_test, read_until_grows_buffer_beyond_capacity) {
   }());
 }
 
+
 TEST(buffered_read_stream_test, read_until_exceeds_max_bytes_throws) {
   mock_read_stream inner("Header-Without-End: very-long-value", 5);
   buffered_read_stream reader(inner, 64);
@@ -187,6 +191,7 @@ TEST(buffered_read_stream_test, read_until_exceeds_max_bytes_throws) {
     std::length_error
   );
 }
+
 
 TEST(buffered_read_stream_test, fill_full_buffer_throws) {
   mock_read_stream inner("abcdefghij", 4);
@@ -202,6 +207,7 @@ TEST(buffered_read_stream_test, fill_full_buffer_throws) {
   );
 }
 
+
 TEST(buffered_read_stream_test, eof_before_delimiter_returns_empty) {
   mock_read_stream inner("GET / HTTP/1.1\r\nHost: example.com", 10);
   buffered_read_stream reader(inner, 64);
@@ -214,6 +220,7 @@ TEST(buffered_read_stream_test, eof_before_delimiter_returns_empty) {
   }());
 }
 
+
 TEST(buffered_read_stream_test, large_read_bypasses_buffer) {
   mock_read_stream inner("0123456789abcdef", 16);
   buffered_read_stream reader(inner, 8);
@@ -225,6 +232,7 @@ TEST(buffered_read_stream_test, large_read_bypasses_buffer) {
     EXPECT_EQ(inner.read_calls(), 1);
   }());
 }
+
 
 TEST(buffered_write_stream_test, batches_small_writes_until_flush) {
   mock_write_stream inner;
@@ -244,6 +252,7 @@ TEST(buffered_write_stream_test, batches_small_writes_until_flush) {
   }());
 }
 
+
 TEST(buffered_write_stream_test, auto_flushes_on_overflow_and_bypasses_large_payload) {
   mock_write_stream inner;
   buffered_write_stream writer(inner, 8);
@@ -262,6 +271,7 @@ TEST(buffered_write_stream_test, auto_flushes_on_overflow_and_bypasses_large_pay
   }());
 }
 
+
 TEST(buffered_write_stream_test, handles_partial_writes_from_inner_stream) {
   // Нижележащий сокет принимает максимум по 3 байта за вызов
   mock_write_stream inner(3);
@@ -272,5 +282,82 @@ TEST(buffered_write_stream_test, handles_partial_writes_from_inner_stream) {
     co_await writer.flush();
     EXPECT_EQ(inner.written(), "hello world!");
     EXPECT_EQ(inner.write_calls(), 4); // 12 байт по 3 байта за раз
+  }());
+}
+
+
+TEST(buffered_read_stream_test, detached_and_moved_from_state_throws) {
+  buffered_read_stream empty;
+  std::array<std::byte, 4> buf{};
+
+  run_sync([&]() -> awaitable<void> {
+    EXPECT_THROW((void)empty.buffered(), conserv::logic_error);
+    EXPECT_THROW((void)empty.available(), conserv::logic_error);
+    EXPECT_THROW(empty.consume(0), conserv::logic_error);
+    EXPECT_THROW(co_await empty.fill(), conserv::logic_error);
+    EXPECT_THROW(co_await empty.read(buf), conserv::logic_error);
+    EXPECT_THROW(co_await empty.read_until("\r\n"), conserv::logic_error);
+  }());
+
+  mock_read_stream inner("abcdef", 1024);
+  buffered_read_stream reader(inner, 8);
+
+  run_sync([&]() -> awaitable<void> {
+    EXPECT_EQ(co_await reader.fill(), 6u);
+    EXPECT_EQ(reader.available(), 6u);
+
+    buffered_read_stream moved(std::move(reader));
+    EXPECT_THROW((void)reader.available(), conserv::logic_error);
+    EXPECT_THROW((void)reader.buffered(), conserv::logic_error);
+    EXPECT_THROW(reader.consume(1), conserv::logic_error);
+    EXPECT_THROW(co_await reader.read(buf), conserv::logic_error);
+
+    EXPECT_EQ(moved.available(), 6u);
+    std::string out(6, '\0');
+    EXPECT_EQ(co_await moved.read(as_writable_bytes(out)), 6u);
+    EXPECT_EQ(out, "abcdef");
+
+    buffered_read_stream target;
+    target = std::move(moved);
+    EXPECT_THROW((void)moved.available(), conserv::logic_error);
+    EXPECT_EQ(co_await target.read(buf), 0u);
+  }());
+}
+
+
+TEST(buffered_write_stream_test, detached_and_moved_from_state_throws) {
+  buffered_write_stream empty;
+  std::array<std::byte, 4> buf{};
+  const auto payload = as_const_bytes("abc");
+
+  run_sync([&]() -> awaitable<void> {
+    EXPECT_THROW((void)empty.pending(), conserv::logic_error);
+    EXPECT_THROW(co_await empty.flush(), conserv::logic_error);
+    EXPECT_THROW(co_await empty.write(buf), conserv::logic_error);
+  }());
+
+  mock_write_stream inner;
+  buffered_write_stream writer(inner, 16);
+
+  run_sync([&]() -> awaitable<void> {
+    co_await writer.write_all(payload);
+    EXPECT_EQ(writer.pending(), 3u);
+
+    buffered_write_stream moved(std::move(writer));
+    EXPECT_THROW((void)writer.pending(), conserv::logic_error);
+    EXPECT_THROW(co_await writer.write(payload), conserv::logic_error);
+    EXPECT_THROW(co_await writer.flush(), conserv::logic_error);
+
+    EXPECT_EQ(moved.pending(), 3u);
+    co_await moved.flush();
+    EXPECT_EQ(inner.written(), "abc");
+
+    buffered_write_stream target;
+    target = std::move(moved);
+    EXPECT_THROW((void)moved.pending(), conserv::logic_error);
+    co_await target.write_all(as_const_bytes("def"));
+    EXPECT_EQ(target.pending(), 3u);
+    co_await target.flush();
+    EXPECT_EQ(inner.written(), "abcdef");
   }());
 }

@@ -213,14 +213,14 @@ private:
     using stop_callback = std::stop_callback<std::function<void()>>;
 
     event_loop*                  loop = nullptr;  ///< Цикл событий для возобновления корутины.
-    std::coroutine_handle<>      coroutine{};     ///< Дескриптор приостановленной корутины.
+    std::coroutine_handle<>      coroutine;     ///< Дескриптор приостановленной корутины.
     std::atomic<bool>            decided{false};  ///< Арбитр однократного решения «кто возобновляет».
-    std::optional<stop_callback> cancel_hook{};   ///< Крючок кооперативной отмены.
+    std::optional<stop_callback> cancel_hook;   ///< Крючок кооперативной отмены.
   };
 
   /// @brief Узел ожидающего потребителя (`get`).
   struct consumer_waiter : waiter_base {
-    std::optional<T> item{};            ///< Слот для прямой передачи элемента.
+    std::optional<T> item;            ///< Слот для прямой передачи элемента.
     bool             cancelled = false; ///< Флаг отмены (выставляется только под `mutex_` до извлечения из списка).
   };
 

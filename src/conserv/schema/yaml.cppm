@@ -97,8 +97,8 @@ private:
   std::string*             str_dst_ = nullptr;
   io::write_stream*        stream_dst_ = nullptr;
   encode_options           opts_{};
-  std::string              chunk_buf_{};
-  std::vector<scope_state> stack_{};
+  std::string              chunk_buf_;
+  std::vector<scope_state> stack_;
   bool                     after_key_ = false;
   bool                     after_seq_dash_ = false;
   bool                     wrote_any_ = false;
@@ -169,8 +169,8 @@ private:
   struct line_info {
     std::size_t line_num = 1;
     std::size_t indent = 0;
-    std::string content{};
-    std::string raw{};
+    std::string content;
+    std::string raw;
   };
 
   enum class frame_kind : std::uint8_t { array, object };
@@ -191,13 +191,13 @@ private:
   std::string parse_block_scalar(std::size_t parent_indent, bool folded);
 
 private:
-  std::string_view           mem_src_{};
+  std::string_view           mem_src_;
   io::read_stream*           stream_src_ = nullptr;
   bool                       loaded_ = false;
-  std::vector<line_info>     lines_{};
+  std::vector<line_info>     lines_;
   std::size_t                idx_ = 0;
-  std::vector<frame_state>   stack_{};
-  std::optional<std::string> inline_scalar_{};
+  std::vector<frame_state>   stack_;
+  std::optional<std::string> inline_scalar_;
   std::size_t                inline_line_ = 1;
   bool                       inline_empty_array_ = false;
   bool                       inline_empty_object_ = false;

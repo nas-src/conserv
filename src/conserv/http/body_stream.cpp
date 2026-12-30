@@ -15,12 +15,30 @@ fixed_read_stream::fixed_read_stream(io::buffered_read_stream& reader, std::uint
 }
 
 
+fixed_read_stream::fixed_read_stream(fixed_read_stream&& rhs) noexcept
+  : reader_(std::exchange(rhs.reader_, nullptr))
+  , remaining_(std::exchange(rhs.remaining_, 0)) {
+}
+
+
+fixed_read_stream& fixed_read_stream::operator=(fixed_read_stream&& rhs) noexcept {
+  if (this != &rhs) {
+    reader_ = std::exchange(rhs.reader_, nullptr);
+    remaining_ = std::exchange(rhs.remaining_, 0);
+  }
+  return *this;
+}
+
+
 bool fixed_read_stream::eof() const noexcept {
   return remaining_ == 0;
 }
 
 
 awaitable<std::size_t> fixed_read_stream::read(std::span<std::byte> buffer) {
+  if (reader_ == nullptr) {
+    throw logic_error("fixed_read_stream is moved-from");
+  }
   if (buffer.empty() || remaining_ == 0) {
     co_return 0;
   }
@@ -45,12 +63,32 @@ bounded_read_stream::bounded_read_stream(io::read_stream& inner, std::size_t max
 }
 
 
+bounded_read_stream::bounded_read_stream(bounded_read_stream&& rhs) noexcept
+  : inner_(std::exchange(rhs.inner_, nullptr))
+  , max_bytes_(std::exchange(rhs.max_bytes_, 0))
+  , total_read_(std::exchange(rhs.total_read_, 0)) {
+}
+
+
+bounded_read_stream& bounded_read_stream::operator=(bounded_read_stream&& rhs) noexcept {
+  if (this != &rhs) {
+    inner_ = std::exchange(rhs.inner_, nullptr);
+    max_bytes_ = std::exchange(rhs.max_bytes_, 0);
+    total_read_ = std::exchange(rhs.total_read_, 0);
+  }
+  return *this;
+}
+
+
 std::size_t bounded_read_stream::bytes_read() const noexcept {
   return total_read_;
 }
 
 
 awaitable<std::size_t> bounded_read_stream::read(std::span<std::byte> buffer) {
+  if (inner_ == nullptr) {
+    throw logic_error("bounded_read_stream is moved-from");
+  }
   const std::size_t n = co_await inner_->read(buffer);
   total_read_ += n;
   if (total_read_ > max_bytes_) {
@@ -68,7 +106,29 @@ chunked_read_stream::chunked_read_stream(io::buffered_read_stream& reader, std::
 }
 
 
+chunked_read_stream::chunked_read_stream(chunked_read_stream&& rhs) noexcept
+  : reader_(std::exchange(rhs.reader_, nullptr))
+  , max_line_size_(std::exchange(rhs.max_line_size_, 0))
+  , remaining_(std::exchange(rhs.remaining_, 0))
+  , state_(std::exchange(rhs.state_, state::done)) {
+}
+
+
+chunked_read_stream& chunked_read_stream::operator=(chunked_read_stream&& rhs) noexcept {
+  if (this != &rhs) {
+    reader_ = std::exchange(rhs.reader_, nullptr);
+    max_line_size_ = std::exchange(rhs.max_line_size_, 0);
+    remaining_ = std::exchange(rhs.remaining_, 0);
+    state_ = std::exchange(rhs.state_, state::done);
+  }
+  return *this;
+}
+
+
 awaitable<std::size_t> chunked_read_stream::read(std::span<std::byte> buffer) {
+  if (reader_ == nullptr) {
+    throw logic_error("chunked_read_stream is moved-from");
+  }
   if (buffer.empty() || state_ == state::done) {
     co_return 0;
   }
@@ -111,7 +171,7 @@ awaitable<std::size_t> chunked_read_stream::read(std::span<std::byte> buffer) {
       }
 
       case state::read_data_crlf: {
-        std::array<std::byte, 2> crlf{};
+        std::array<std::byte, 2> crlf;
         co_await reader_->read_exact(crlf);
         if (crlf[0] != std::byte{'\r'} || crlf[1] != std::byte{'\n'}) {
           throw system_error(std::errc::protocol_error, "missing CRLF after HTTP chunk payload");
@@ -189,12 +249,30 @@ fixed_write_stream::fixed_write_stream(io::buffered_write_stream& writer, std::u
 }
 
 
+fixed_write_stream::fixed_write_stream(fixed_write_stream&& rhs) noexcept
+  : writer_(std::exchange(rhs.writer_, nullptr))
+  , remaining_(std::exchange(rhs.remaining_, 0)) {
+}
+
+
+fixed_write_stream& fixed_write_stream::operator=(fixed_write_stream&& rhs) noexcept {
+  if (this != &rhs) {
+    writer_ = std::exchange(rhs.writer_, nullptr);
+    remaining_ = std::exchange(rhs.remaining_, 0);
+  }
+  return *this;
+}
+
+
 bool fixed_write_stream::is_complete() const noexcept {
   return remaining_ == 0;
 }
 
 
 awaitable<std::size_t> fixed_write_stream::write(std::span<const std::byte> buffer) {
+  if (writer_ == nullptr) {
+    throw logic_error("fixed_write_stream is moved-from");
+  }
   if (buffer.empty()) {
     co_return 0;
   }
@@ -210,6 +288,9 @@ awaitable<std::size_t> fixed_write_stream::write(std::span<const std::byte> buff
 
 
 awaitable<void> fixed_write_stream::flush() {
+  if (writer_ == nullptr) {
+    throw logic_error("fixed_write_stream is moved-from");
+  }
   co_await writer_->flush();
 }
 
@@ -219,7 +300,25 @@ chunked_write_stream::chunked_write_stream(io::buffered_write_stream& writer) no
 }
 
 
+chunked_write_stream::chunked_write_stream(chunked_write_stream&& rhs) noexcept
+  : writer_(std::exchange(rhs.writer_, nullptr))
+  , finished_(std::exchange(rhs.finished_, true)) {
+}
+
+
+chunked_write_stream& chunked_write_stream::operator=(chunked_write_stream&& rhs) noexcept {
+  if (this != &rhs) {
+    writer_ = std::exchange(rhs.writer_, nullptr);
+    finished_ = std::exchange(rhs.finished_, true);
+  }
+  return *this;
+}
+
+
 awaitable<std::size_t> chunked_write_stream::write(std::span<const std::byte> buffer) {
+  if (writer_ == nullptr) {
+    throw logic_error("chunked_write_stream is moved-from");
+  }
   if (finished_) {
     throw system_error(std::errc::protocol_error, "cannot write to a finished chunked_write_stream");
   }
@@ -229,7 +328,7 @@ awaitable<std::size_t> chunked_write_stream::write(std::span<const std::byte> bu
   }
 
   // Форматируем заголовок чанка "<hex>\r\n" на стеке без аллокаций в куче
-  std::array<char, 20> header_buf{};
+  std::array<char, 20> header_buf;
   auto [ptr, ec] = std::to_chars(header_buf.data(), header_buf.data() + header_buf.size() - 2, buffer.size(), 16);
   *ptr++ = '\r';
   *ptr++ = '\n';
@@ -249,11 +348,17 @@ awaitable<std::size_t> chunked_write_stream::write(std::span<const std::byte> bu
 
 
 awaitable<void> chunked_write_stream::flush() {
+  if (writer_ == nullptr) {
+    throw logic_error("chunked_write_stream is moved-from");
+  }
   co_await writer_->flush();
 }
 
 
 awaitable<void> chunked_write_stream::finish() {
+  if (writer_ == nullptr) {
+    throw logic_error("chunked_write_stream is moved-from");
+  }
   if (finished_) {
     co_return;
   }

@@ -88,8 +88,8 @@ public:
 
 private:
   bool                          empty_ = false;
-  std::optional<range_bound<T>> lower_{};
-  std::optional<range_bound<T>> upper_{};
+  std::optional<range_bound<T>> lower_;
+  std::optional<range_bound<T>> upper_;
 };
 
 

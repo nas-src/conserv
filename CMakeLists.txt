@@ -23,6 +23,7 @@ project(conserv
 include(CTest)
 
 option(CONSERV_WITH_SQLITE "Enable SQLite database driver (conserv.db.sqlite)" OFF)
+option(CONSERV_WITH_TLS "Enable OpenSSL TLS backend for conserv.tls" OFF)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wno-reserved-module-identifier)
@@ -49,6 +50,10 @@ set(CONSERV_WARNING_FLAGS
 
 if(CONSERV_WITH_SQLITE)
   find_package(SQLite3 REQUIRED)
+endif()
+
+if(CONSERV_WITH_TLS)
+  find_package(OpenSSL 3.0 REQUIRED)
 endif()
 
 add_subdirectory(src)

@@ -3,6 +3,7 @@ module conserv.http.server;
 import std;
 import conserv;
 import conserv.io;
+import conserv.tls;
 import conserv.http;
 import :request_context;
 
@@ -134,7 +135,39 @@ task listener::handle_connection(io::tcp_stream stream, semaphore_guard conn_gua
   });
 
   io::timeout_rw_stream timed_stream(stream, config_.read_timeout, config_.write_timeout);
-  request_context ctx(timed_stream, config_.buffer_size);
+
+  if (config_.tls) {
+    try {
+      auto tls_stream = co_await accept_tls(timed_stream);
+      co_await serve_connection(tls_stream);
+      try {
+        co_await tls_stream.shutdown();
+      } catch (...) {
+        // Соединение уже завершается: ошибки отправки close_notify не критичны.
+      }
+    } catch (...) {
+      // Ошибки handshake/соединения не должны выходить из корневой task.
+    }
+    co_return;
+  }
+
+  co_await serve_connection(timed_stream);
+}
+
+
+awaitable<tls::ssl_stream> listener::accept_tls(io::rw_stream& stream) {
+  if (config_.tls_handshake_timeout <= std::chrono::milliseconds::zero()) {
+    co_return co_await tls::ssl_stream::accept(stream, *config_.tls);
+  }
+  co_return co_await with_timeout(
+    tls::ssl_stream::accept(stream, *config_.tls),
+    config_.tls_handshake_timeout
+  );
+}
+
+
+awaitable<void> listener::serve_connection(io::rw_stream& stream) {
+  request_context ctx(stream, config_.buffer_size);
 
   struct pending_error {
     http::status code;
@@ -199,7 +232,7 @@ task listener::handle_connection(io::tcp_stream stream, semaphore_guard conn_gua
 void listener::on_connection_finished() noexcept {
   if (active_connections_.fetch_sub(1) == 1) {
     event_loop* loop = nullptr;
-    std::coroutine_handle<> waiter{};
+    std::coroutine_handle<> waiter;
     {
       std::lock_guard lock(shutdown_mutex_);
       loop = std::exchange(shutdown_loop_, nullptr);

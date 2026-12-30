@@ -1,7 +1,3 @@
-module;
-
-#include <cassert>
-
 module conserv.io;
 
 import std;
@@ -37,20 +33,27 @@ buffered_read_stream& buffered_read_stream::operator=(buffered_read_stream&& rhs
 }
 
 
-std::span<const std::byte> buffered_read_stream::buffered() const noexcept {
-  assert(inner_);
+void buffered_read_stream::ensure_attached() const {
+  if (inner_ == nullptr) {
+    throw logic_error("buffered_read_stream is not attached to an inner stream");
+  }
+}
+
+
+std::span<const std::byte> buffered_read_stream::buffered() const {
+  ensure_attached();
   return std::span<const std::byte>{buffer_.data() + head_, tail_ - head_};
 }
 
 
-std::size_t buffered_read_stream::available() const noexcept {
-  assert(inner_);
+std::size_t buffered_read_stream::available() const {
+  ensure_attached();
   return tail_ - head_;
 }
 
 
-void buffered_read_stream::consume(std::size_t n) noexcept {
-  assert(inner_);
+void buffered_read_stream::consume(std::size_t n) {
+  ensure_attached();
   n = std::min(n, available());
   head_ += n;
   if (head_ == tail_) {
@@ -60,8 +63,8 @@ void buffered_read_stream::consume(std::size_t n) noexcept {
 }
 
 
-void buffered_read_stream::compact() noexcept {
-  assert(inner_);
+void buffered_read_stream::compact() {
+  ensure_attached();
   if (head_ == 0) {
     return;
   }
@@ -76,7 +79,7 @@ void buffered_read_stream::compact() noexcept {
 
 
 awaitable<std::size_t> buffered_read_stream::fill() {
-  assert(inner_);
+  ensure_attached();
   if (tail_ == buffer_.size()) {
     compact();
   }
@@ -95,7 +98,7 @@ awaitable<std::size_t> buffered_read_stream::fill() {
 
 
 awaitable<std::size_t> buffered_read_stream::read(std::span<std::byte> out) {
-  assert(inner_);
+  ensure_attached();
   if (out.empty()) {
     co_return 0;
   }
@@ -130,7 +133,7 @@ awaitable<std::span<const std::byte>> buffered_read_stream::read_until(
   std::span<const std::byte> delimiter,
   std::size_t max_bytes
 ) {
-  assert(inner_);
+  ensure_attached();
   if (delimiter.empty()) {
     co_return std::span<const std::byte>{};
   }
@@ -187,7 +190,7 @@ awaitable<std::string_view> buffered_read_stream::read_until(
   std::string_view delimiter,
   std::size_t max_bytes
 ) {
-  assert(inner_);
+  ensure_attached();
   auto bytes = co_await read_until(std::as_bytes(std::span{delimiter}), max_bytes);
   co_return std::string_view{
     reinterpret_cast<const char*>(bytes.data()),
@@ -219,14 +222,21 @@ buffered_write_stream& buffered_write_stream::operator=(buffered_write_stream&& 
 }
 
 
-std::size_t buffered_write_stream::pending() const noexcept {
-  assert(inner_);
+void buffered_write_stream::ensure_attached() const {
+  if (inner_ == nullptr) {
+    throw logic_error("buffered_write_stream is not attached to an inner stream");
+  }
+}
+
+
+std::size_t buffered_write_stream::pending() const {
+  ensure_attached();
   return size_;
 }
 
 
 awaitable<void> buffered_write_stream::flush() {
-  assert(inner_);
+  ensure_attached();
   if (size_ > 0) {
     const std::size_t to_write = size_;
     size_ = 0;
@@ -236,7 +246,7 @@ awaitable<void> buffered_write_stream::flush() {
 
 
 awaitable<std::size_t> buffered_write_stream::write(std::span<const std::byte> data) {
-  assert(inner_);
+  ensure_attached();
   if (data.empty()) {
     co_return 0;
   }

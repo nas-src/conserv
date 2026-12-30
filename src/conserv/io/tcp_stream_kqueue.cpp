@@ -75,8 +75,8 @@ private:
   std::int16_t             filter_;
   std::stop_token          token_;
   detail::event_loop_impl* loop_impl_ = nullptr;
-  detail::io_waiter        waiter_{};
-  std::exception_ptr       arm_error_{};
+  detail::io_waiter        waiter_;
+  std::exception_ptr       arm_error_;
 };
 
 

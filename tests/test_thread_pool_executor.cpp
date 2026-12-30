@@ -13,9 +13,9 @@ TEST(thread_pool_executor_test, executes_on_pool_thread_and_returns_value) {
   event_loop loop;
   thread_pool_executor pool(2);
 
-  std::thread::id loop_thread_id{};
-  std::thread::id worker_thread_id{};
-  std::thread::id resumed_thread_id{};
+  std::thread::id loop_thread_id;
+  std::thread::id worker_thread_id;
+  std::thread::id resumed_thread_id;
   std::unique_ptr<int> result_ptr;
 
   auto tsk = [&]() -> task {

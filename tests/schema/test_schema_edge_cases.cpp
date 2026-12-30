@@ -82,7 +82,7 @@ public:
   }
 
 private:
-  std::string data_{};
+  std::string data_;
   std::size_t pos_ = 0;
   std::size_t step_ = 257;
 };
@@ -182,6 +182,7 @@ TEST(schema_edge_cases_test, roundtrips_empty_collections_and_ambiguous_yaml_str
   EXPECT_EQ(yaml::decode<empty_collections_dto>(yaml_str), original);
 }
 
+
 TEST(schema_edge_cases_test, parses_yaml_folded_blocks_single_quotes_and_literals) {
   const std::string_view yaml_doc = R"(
 summary: >
@@ -201,6 +202,7 @@ mixed_false: False
   EXPECT_TRUE(dto.upper_true);
   EXPECT_FALSE(dto.mixed_false);
 }
+
 
 TEST(schema_edge_cases_test, throws_type_mismatch_on_overflow_invalid_uuid_date_and_enum) {
   // Переполнение std::uint8_t (300 > 255)
@@ -223,6 +225,7 @@ TEST(schema_edge_cases_test, throws_type_mismatch_on_overflow_invalid_uuid_date_
   EXPECT_THROW((void)json::decode<validation_dto>("[1, 2, 3]"), parse_error);
   EXPECT_THROW((void)yaml::decode<validation_dto>("- item1\n- item2"), type_mismatch_error);
 }
+
 
 TEST(schema_edge_cases_test, streams_single_giant_string_larger_than_chunk_and_uses_codec) {
   // Строка 25 КБ (больше 8 КБ чанка и 4 КБ порога refill)

@@ -181,8 +181,8 @@ private:
   io::timeout_rw_stream     timed_stream_;
   io::buffered_read_stream  reader_;
   io::buffered_write_stream writer_;
-  std::vector<std::byte>    payload_buf_{};
-  std::vector<std::byte>    frame_buf_{};
+  std::vector<std::byte>    payload_buf_;
+  std::vector<std::byte>    frame_buf_;
 };
 
 

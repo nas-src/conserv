@@ -27,6 +27,7 @@ TEST(with_stop_token_test, default_coroutine_has_no_stop_token) {
   EXPECT_FALSE(stop_possible);
 }
 
+
 TEST(with_stop_token_test, propagates_stop_token_through_nested_coroutines) {
   std::stop_source src;
 
@@ -42,6 +43,7 @@ TEST(with_stop_token_test, propagates_stop_token_through_nested_coroutines) {
   );
   EXPECT_TRUE(after_stop);
 }
+
 
 TEST(with_stop_token_test, combines_parent_and_local_tokens_when_local_stops) {
   std::stop_source parent_src;
@@ -68,6 +70,7 @@ TEST(with_stop_token_test, combines_parent_and_local_tokens_when_local_stops) {
   EXPECT_FALSE(parent_cancelled);
 }
 
+
 TEST(with_stop_token_test, combines_parent_and_local_tokens_when_parent_stops) {
   std::stop_source parent_src;
   std::stop_source local_src;
@@ -90,6 +93,7 @@ TEST(with_stop_token_test, combines_parent_and_local_tokens_when_parent_stops) {
   EXPECT_TRUE(child_cancelled);
 }
 
+
 TEST(with_stop_token_test, works_with_empty_local_token_and_preserves_parent) {
   std::stop_source parent_src;
   parent_src.request_stop();
@@ -109,6 +113,7 @@ TEST(with_stop_token_test, works_with_empty_local_token_and_preserves_parent) {
   );
   EXPECT_TRUE(is_stopped);
 }
+
 
 TEST(with_stop_token_test, forwards_values_references_and_exceptions) {
   std::stop_source src;

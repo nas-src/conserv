@@ -91,7 +91,7 @@ private:
   detail::event_loop_impl*       loop_impl_ = nullptr;
   std::vector<detail::io_waiter> waiters_;
   std::size_t                    armed_count_ = 0;
-  std::exception_ptr             arm_error_{};
+  std::exception_ptr             arm_error_;
 };
 
 

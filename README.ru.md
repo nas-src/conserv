@@ -14,7 +14,8 @@
 | --- | --- |
 | **`conserv`** | Многопоточный цикл событий `event_loop` (`kqueue` на macOS, `epoll` на Linux), пул рабочих потоков `loop_runner`, ленивые корутины `task` / `awaitable<T>`, асинхронные генераторы `generator<T>`, кооперативная отмена (`std::stop_token`, `with_stop_token`, `with_timeout`), таймеры `sleep`, `semaphore`, `mutex`, `queue<T>`, сигналы ОС `signal_set`, `thread_pool_executor` и `uuid` (v4 / v7). |
 | **`conserv.io`** | Неблокирующие потоки и сокеты: `tcp_listener`, `tcp_stream`, `buffered_read_stream`, `buffered_write_stream`, `timeout_rw_stream`, `file_stream`, `generator_stream`. |
-| **`conserv.http` / `conserv.http.server`** | HTTP/1.1 парсер и сервер с Radix-Tree роутером, группами маршрутов, middleware, типизированными экстракторами (`path_param`, `query_param`, `header_param`, `json_body`), DI-инъекцией аргументов обработчика, `access_logger`, раздачей статики (`serve_static`) и поддержкой Server-Sent Events (`sse_writer`). |
+| **`conserv.http` / `conserv.http.server`** | HTTP/1.1 парсер и сервер с Radix-Tree роутером, группами маршрутов, middleware, типизированными экстракторами (`path_param`, `query_param`, `header_param`, `json_body`), DI-инъекцией аргументов обработчика, `access_logger`, раздачей статики (`serve_static`), опциональным TLS (`conserv.tls`) и поддержкой Server-Sent Events (`sse_writer`). |
+| **`conserv.tls`** | Асинхронные TLS-потоки поверх `io::rw_stream`: типизированные `client_context` / `server_context`, `ssl_stream::connect` / `accept`, ALPN, проверка имени/CA, mTLS и корректное закрытие через `close_notify`. Бэкенд OpenSSL опционален (`-DCONSERV_WITH_TLS=ON`). |
 | **`conserv.schema`** | Zero-DOM сериализация, десериализация и декларативная валидация DTO для JSON, YAML, колонок БД (`schema::db`) и динамического `schema::value`. |
 | **`conserv.ioc`** | Типобезопасный DI-контейнер со scope `scope::app`, `scope::request` и `scope::transient`. |
 | **`conserv.db` / `conserv.db.pg` / `conserv.db.sqlite`** | Асинхронные драйверы и пулы соединений для PostgreSQL; SQLite опционален (`-DCONSERV_WITH_SQLITE=ON`). |
@@ -27,6 +28,7 @@
 * **Компилятор:** Clang 20+ с `libc++` и поддержкой `import std;`
 * **Система сборки:** CMake 3.30+ и Ninja
 * **Опционально:** SQLite (`libsqlite3-dev` / `sqlite`), включается через `-DCONSERV_WITH_SQLITE=ON` (по умолчанию `OFF`)
+* **Опционально:** OpenSSL 3.0+ для бэкенда `conserv.tls`, включается через `-DCONSERV_WITH_TLS=ON` (по умолчанию `OFF`)
 
 ## Сборка
 
@@ -140,7 +142,8 @@ int main() {
 * `conserv` — только ядро (стандартная библиотека)
 * `conserv.io`, `conserv.ioc`, `conserv.codec`, `conserv.crypto`, `conserv.log`, `conserv.db` — зависят от `conserv`
 * `conserv.http` — `conserv`, `conserv.io`
-* `conserv.http.server` — `conserv`, `conserv.http`, `conserv.io`, `conserv.schema`, `conserv.ioc`, `conserv.log`
+* `conserv.http.server` — `conserv`, `conserv.http`, `conserv.io`, `conserv.tls`, `conserv.schema`, `conserv.ioc`, `conserv.log`
+* `conserv.tls` — `conserv`, `conserv.io` (реализация бэкенда требует OpenSSL 3.0+ при `CONSERV_WITH_TLS=ON`)
 * `conserv.schema` — `conserv`, `conserv.io`, `conserv.db`
 * `conserv.db.pg` — `conserv`, `conserv.io`, `conserv.db`, `conserv.crypto`
 * `conserv.db.sqlite` — `conserv`, `conserv.db` (опционально, `-DCONSERV_WITH_SQLITE=ON`)
@@ -164,6 +167,7 @@ ctest --preset linux-debug
 * При изменениях цикла событий, TCP или обработки сигналов поддерживайте kqueue- и epoll-реализации синхронными.
 * Драйвер PostgreSQL подключается к внешнему серверу PostgreSQL и требует его во время работы.
 * SQLite опционален и отключён по умолчанию; исходники SQLite-тестов компилируются только при `CONSERV_WITH_SQLITE=ON`.
+* TLS опционален и отключён по умолчанию; API `conserv.tls` доступен всегда, но без `CONSERV_WITH_TLS=ON` создание контекста выбрасывает `error` с видом `backend_unavailable`. При включённом бэкенде OpenSSL 3.0+ можно линковать статически (в том числе с musl через `no-shared` / `no-module`).
 
 ## Дополнительные примеры
 

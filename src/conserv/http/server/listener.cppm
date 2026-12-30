@@ -1,6 +1,9 @@
 export module conserv.http.server:listener;
 
 import std;
+import conserv;
+import conserv.io;
+import conserv.tls;
 import :request_context;
 
 
@@ -31,6 +34,12 @@ struct listener_config {
 
   /// @brief Таймаут ожидания при отправке данных в сокет (`<= 0ms` — без таймаута).
   std::chrono::milliseconds write_timeout = std::chrono::seconds{60};
+
+  /// @brief TLS-контекст сервера; `nullptr` — обычный HTTP без TLS.
+  std::shared_ptr<const tls::server_context> tls;
+
+  /// @brief Таймаут выполнения TLS handshake (`<= 0ms` — без таймаута).
+  std::chrono::milliseconds tls_handshake_timeout = std::chrono::seconds{10};
 };
 
 
@@ -101,6 +110,8 @@ public:
 
 private:
   task handle_connection(io::tcp_stream stream, semaphore_guard conn_guard);
+  awaitable<void> serve_connection(io::rw_stream& stream);
+  awaitable<tls::ssl_stream> accept_tls(io::rw_stream& stream);
   void on_connection_finished() noexcept;
   awaitable<void> try_send_error_response(request_context& ctx, http::status code, std::string_view message);
 

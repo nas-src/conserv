@@ -40,6 +40,7 @@ TEST(generator_stream_test, reads_all_string_chunks_sequentially) {
   EXPECT_EQ(result, "Hello, async world!");
 }
 
+
 TEST(generator_stream_test, splits_large_chunks_across_small_read_buffers) {
   auto make_chunks = []() -> generator<std::string> {
     co_yield "0123456789";
@@ -65,6 +66,7 @@ TEST(generator_stream_test, splits_large_chunks_across_small_read_buffers) {
 
   EXPECT_EQ(result, "0123456789ABCDEF");
 }
+
 
 TEST(generator_stream_test, skips_empty_chunks_without_premature_eof) {
   auto make_sparse = []() -> generator<std::string> {
@@ -94,6 +96,7 @@ TEST(generator_stream_test, skips_empty_chunks_without_premature_eof) {
 
   EXPECT_EQ(result, "firstsecond");
 }
+
 
 TEST(generator_stream_test, works_with_binary_byte_vectors_and_empty_buffer) {
   auto make_bytes = []() -> generator<std::vector<std::byte>> {
@@ -127,6 +130,7 @@ TEST(generator_stream_test, works_with_binary_byte_vectors_and_empty_buffer) {
   EXPECT_EQ(result, expected);
 }
 
+
 TEST(generator_stream_test, propagates_generator_exceptions) {
   auto faulty = []() -> generator<std::string> {
     co_yield "partial";
@@ -143,4 +147,35 @@ TEST(generator_stream_test, propagates_generator_exceptions) {
 
     EXPECT_THROW(co_await stream.read(buf), conserv::runtime_error);
   }());
+}
+
+
+TEST(generator_stream_test, move_constructor_and_assignment) {
+  auto make_chunks = []() -> generator<std::string> {
+    co_yield "abc";
+  };
+
+  const std::string result = run_sync([&]() -> awaitable<std::string> {
+    generator_stream first(make_chunks());
+    generator_stream moved(std::move(first));
+
+    std::array<std::byte, 2> buf{};
+    EXPECT_EQ(co_await first.read(buf), 0u);
+
+    generator_stream target(make_chunks());
+    target = std::move(moved);
+    EXPECT_EQ(co_await moved.read(buf), 0u);
+
+    std::string out;
+    while (true) {
+      const std::size_t n = co_await target.read(buf);
+      if (n == 0) {
+        break;
+      }
+      out.append(reinterpret_cast<const char*>(buf.data()), n);
+    }
+    co_return out;
+  }());
+
+  EXPECT_EQ(result, "abc");
 }

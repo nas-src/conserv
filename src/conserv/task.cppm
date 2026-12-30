@@ -117,7 +117,7 @@ private:
 private:
   friend task with_stop_token(task, std::stop_token);
 
-  coroutine_handle coroutine_{};
+  coroutine_handle coroutine_;
 };
 
 

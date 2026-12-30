@@ -55,13 +55,13 @@ public:
   bool is_relative() const noexcept;
 
 private:
-  std::string_view             scheme_{};
-  std::string_view             userinfo_{};
-  std::string_view             host_{};
-  std::optional<std::uint16_t> port_{};
-  std::string_view             path_{};
+  std::string_view             scheme_;
+  std::string_view             userinfo_;
+  std::string_view             host_;
+  std::optional<std::uint16_t> port_;
+  std::string_view             path_;
   query_view                   query_{};
-  std::string_view             fragment_{};
+  std::string_view             fragment_;
 };
 
 
@@ -194,13 +194,13 @@ public:
   std::string request_target() const;
 
 private:
-  std::string                  scheme_{};
-  std::string                  userinfo_{};
-  std::string                  host_{};
-  std::optional<std::uint16_t> port_{};
-  std::string                  path_{};
+  std::string                  scheme_;
+  std::string                  userinfo_;
+  std::string                  host_;
+  std::optional<std::uint16_t> port_;
+  std::string                  path_;
   http::query                  query_{};
-  std::string                  fragment_{};
+  std::string                  fragment_;
 };
 
 

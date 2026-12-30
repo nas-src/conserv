@@ -14,12 +14,12 @@ namespace detail {
 
 
 struct stop_token_provider {
-  std::stop_token stop_token{};
+  std::stop_token stop_token;
 };
 
 
 struct current_stop_token_awaiter {
-  std::stop_token token{};
+  std::stop_token token;
 
   bool await_ready() const noexcept { return false; }
 
@@ -311,7 +311,7 @@ private:
   template <typename U>
   friend awaitable<U> with_stop_token(awaitable<U>, std::stop_token);
 
-  coroutine_handle coroutine_{};
+  coroutine_handle coroutine_;
 };
 
 

@@ -67,7 +67,7 @@ private:
   std::chrono::milliseconds delay_;
   std::stop_token           token_;
   detail::timer_node        node_{};
-  std::exception_ptr        arm_error_{};
+  std::exception_ptr        arm_error_;
 };
 
 

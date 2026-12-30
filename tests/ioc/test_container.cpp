@@ -194,6 +194,7 @@ TEST(ioc_test, resolves_app_request_and_transient_lifetimes_properly) {
   }());
 }
 
+
 TEST(ioc_test, destroys_scoped_instances_in_lifo_order) {
   std::vector<std::string> events;
   lifo_tracker tracker{&events};
@@ -213,6 +214,7 @@ TEST(ioc_test, destroys_scoped_instances_in_lifo_order) {
   }());
 }
 
+
 TEST(ioc_test, detects_circular_dependencies) {
   run_sync([]() -> awaitable<void> {
     container ioc;
@@ -222,12 +224,14 @@ TEST(ioc_test, detects_circular_dependencies) {
   }());
 }
 
+
 TEST(ioc_test, forbids_resolving_request_dependency_from_app_scope) {
   run_sync([]() -> awaitable<void> {
     container ioc;
     EXPECT_THROW(co_await ioc.get<request_only_service>(), conserv::logic_error);
   }());
 }
+
 
 TEST(ioc_test, throws_on_missing_provider_or_closed_scope) {
   run_sync([]() -> awaitable<void> {

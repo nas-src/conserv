@@ -248,6 +248,7 @@ TEST_F(pg_integration_test, reads_and_verifies_all_seeded_types_ranges_and_array
   }());
 }
 
+
 TEST_F(pg_integration_test, filters_by_range_and_array_parameters_and_throws_constraint_error) {
   run_sync([]() -> awaitable<void> {
     auto db = co_await connection::connect(make_pg_config());
@@ -304,6 +305,7 @@ TEST_F(pg_integration_test, filters_by_range_and_array_parameters_and_throws_con
     co_await db.close();
   }());
 }
+
 
 TEST_F(pg_integration_test, transactions_rollback_and_portal_streaming_work_together) {
   run_sync([]() -> awaitable<void> {

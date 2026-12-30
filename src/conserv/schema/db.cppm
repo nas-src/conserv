@@ -116,8 +116,8 @@ private:
   std::size_t                       col_idx_ = 0;
   bool                              in_row_object_ = false;
   bool                              expect_key_ = false;
-  std::optional<conserv::db::value> nested_cell_{};
-  std::optional<json::reader>       nested_json_{};
+  std::optional<conserv::db::value> nested_cell_;
+  std::optional<json::reader>       nested_json_;
   std::size_t                       nested_depth_ = 0;
 };
 

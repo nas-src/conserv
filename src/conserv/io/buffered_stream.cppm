@@ -14,6 +14,8 @@ namespace conserv::io {
 /// буфер, а также предоставляет методы просмотра и потребления данных из буфера.
 ///
 /// @note Тип не владеет нижележащим потоком (хранит ссылку) и является некопируемым.
+///       Операции над перемещённым или созданным по умолчанию объектом без привязанного
+///       нижележащего потока выбрасывают `conserv::logic_error`.
 export
 class buffered_read_stream : public read_stream {
 public:
@@ -42,14 +44,17 @@ public:
   awaitable<std::size_t> read(std::span<std::byte> buffer) override;
 
   /// @brief Возвращает срез непрочитанных байт, находящихся сейчас во внутреннем буфере.
-  std::span<const std::byte> buffered() const noexcept;
+  /// @throws conserv::logic_error Если поток не привязан к нижележащему потоку.
+  std::span<const std::byte> buffered() const;
 
   /// @brief Возвращает количество непрочитанных байт во внутреннем буфере.
-  std::size_t available() const noexcept;
+  /// @throws conserv::logic_error Если поток не привязан к нижележащему потоку.
+  std::size_t available() const;
 
   /// @brief Помечает первые `n` байт во внутреннем буфере как прочитанные.
   /// @param n Количество потребляемых байт (не должно превышать `available()`).
-  void consume(std::size_t n) noexcept;
+  /// @throws conserv::logic_error Если поток не привязан к нижележащему потоку.
+  void consume(std::size_t n);
 
   /// @brief Дочитывает данные из `inner` во внутренний буфер.
   ///
@@ -90,7 +95,8 @@ public:
   );
 
 private:
-  void compact() noexcept;
+  void ensure_attached() const;
+  void compact();
 
 private:
   read_stream*           inner_ = nullptr;
@@ -107,6 +113,9 @@ private:
 ///
 /// @warning Перед уничтожением объекта необходимо вызвать `co_await flush()`,
 ///          иначе не отправленные данные в буфере будут потеряны.
+///
+/// @note Операции над перемещённым или созданным по умолчанию объектом без привязанного
+///       нижележащего потока выбрасывают `conserv::logic_error`.
 export
 class buffered_write_stream : public write_stream {
 public:
@@ -138,7 +147,11 @@ public:
   awaitable<void> flush() override;
 
   /// @brief Возвращает количество не отправленных байт в буфере.
-  std::size_t pending() const noexcept;
+  /// @throws conserv::logic_error Если поток не привязан к нижележащему потоку.
+  std::size_t pending() const;
+
+private:
+  void ensure_attached() const;
 
 private:
   write_stream*          inner_ = nullptr;

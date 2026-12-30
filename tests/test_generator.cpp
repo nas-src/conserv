@@ -21,6 +21,7 @@ TEST(generator_test, default_constructed_is_empty_and_returns_nullopt) {
   }());
 }
 
+
 TEST(generator_test, lazy_start_and_sequential_yield_with_sleep) {
   bool started = false;
 
@@ -52,6 +53,7 @@ TEST(generator_test, lazy_start_and_sequential_yield_with_sleep) {
   }());
 }
 
+
 TEST(generator_test, supports_move_only_types) {
   auto make_ptrs = []() -> generator<std::unique_ptr<int>> {
     co_yield std::make_unique<int>(100);
@@ -79,6 +81,7 @@ TEST(generator_test, supports_move_only_types) {
   }());
 }
 
+
 TEST(generator_test, propagates_exception_and_cleans_up_frame) {
   auto faulty_gen = []() -> generator<std::string> {
     co_yield "first";
@@ -99,6 +102,7 @@ TEST(generator_test, propagates_exception_and_cleans_up_frame) {
     EXPECT_FALSE((co_await gen.next()).has_value());
   }());
 }
+
 
 TEST(generator_test, propagates_stop_token_cancellation) {
   auto infinite_gen = []() -> generator<int> {
@@ -130,6 +134,7 @@ TEST(generator_test, propagates_stop_token_cancellation) {
     );
   }());
 }
+
 
 TEST(generator_test, symmetric_transfer_handles_deep_synchronous_yields_without_stack_overflow) {
   constexpr int total_items = 100'000;

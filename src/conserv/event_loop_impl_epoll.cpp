@@ -601,7 +601,7 @@ void event_loop_impl::resume_batch(std::vector<std::coroutine_handle<>>& batch) 
 
 
 int event_loop_impl::next_timeout_ms() noexcept {
-  std::chrono::steady_clock::time_point deadline{};
+  std::chrono::steady_clock::time_point deadline;
   {
     std::lock_guard lock(timers_mutex_);
     if (timers_.empty()) {

@@ -32,7 +32,7 @@ public:
   const std::filesystem::path& path() const noexcept { return path_; }
 
 private:
-  std::filesystem::path path_{};
+  std::filesystem::path path_;
 };
 
 
@@ -41,7 +41,7 @@ private:
 
 TEST(log_test, captures_message_level_and_source_location_in_background_worker) {
   std::vector<clog::log_record> captured;
-  std::thread::id worker_tid{};
+  std::thread::id worker_tid;
   const auto caller_tid = std::this_thread::get_id();
 
   {

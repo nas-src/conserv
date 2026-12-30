@@ -129,6 +129,7 @@ TEST(sqlite_test, execute_query_and_aggregate_mapping_with_uuid_and_timestamps) 
   }());
 }
 
+
 TEST(sqlite_test, throws_constraint_error_on_unique_or_foreign_key_violation) {
   run_sync([]() -> awaitable<void> {
     auto db = co_await connection::open({.path = ":memory:"});
@@ -147,6 +148,7 @@ TEST(sqlite_test, throws_constraint_error_on_unique_or_foreign_key_violation) {
     );
   }());
 }
+
 
 TEST(sqlite_test, transaction_commits_and_rolls_back_automatically_on_drop) {
   run_sync([]() -> awaitable<void> {
@@ -182,6 +184,7 @@ TEST(sqlite_test, transaction_commits_and_rolls_back_automatically_on_drop) {
   }());
 }
 
+
 TEST(sqlite_test, streams_large_result_sets_across_multiple_batches) {
   run_sync([]() -> awaitable<void> {
     auto db = co_await connection::open({.path = ":memory:"});
@@ -208,6 +211,7 @@ TEST(sqlite_test, streams_large_result_sets_across_multiple_batches) {
     EXPECT_EQ(sum, static_cast<std::int64_t>(total_rows) * (total_rows + 1) / 2);
   }());
 }
+
 
 TEST(sqlite_test, connection_pool_shares_memory_db_and_works_with_file_wal) {
   // 1. Проверка пула на :memory:

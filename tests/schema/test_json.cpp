@@ -12,7 +12,7 @@ using conserv::event_loop;
 using conserv::schema::default_value;
 using conserv::schema::field;
 using conserv::schema::parse_error;
-using conserv::schema::schema_error;
+using conserv::schema::error;
 
 namespace {
 
@@ -171,5 +171,5 @@ TEST(schema_json_test, reports_line_and_column_on_syntax_errors_and_rejects_nan)
   EXPECT_THROW((void)json::decode<log_entry_dto>(R"({"id": 1, "message": "ok"} extra)"), parse_error);
 
   const double nan_val = std::numeric_limits<double>::quiet_NaN();
-  EXPECT_THROW((void)json::encode(nan_val), schema_error);
+  EXPECT_THROW((void)json::encode(nan_val), error);
 }

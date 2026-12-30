@@ -144,7 +144,7 @@ std::string encode(
 /// @return Десериализованный объект `Claims`.
 /// @throws conserv::jwt::signature_error При неверной подписи или несовпадении алгоритма.
 /// @throws conserv::jwt::token_expired_error При истечении `exp` или не наступившем `nbf`.
-/// @throws conserv::jwt::jwt_error При нарушении формата токена или несовпадении `iss`/`aud`.
+/// @throws conserv::jwt::error При нарушении формата токена или несовпадении `iss`/`aud`.
 export
 template <typename Claims>
 Claims decode(
@@ -159,7 +159,7 @@ Claims decode(
   try {
     return schema::json::decode<Claims>(payload_json);
   } catch (const std::exception& ex) {
-    throw jwt_error(std::format("failed to decode JWT claims: {}", ex.what()));
+    throw error(std::format("failed to decode JWT claims: {}", ex.what()));
   }
 }
 

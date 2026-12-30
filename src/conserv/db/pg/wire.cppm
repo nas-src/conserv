@@ -106,7 +106,7 @@ public:
   /// @return Заголовок и срез полезной нагрузки сообщения.
   /// @warning Возвращаемый `backend_message::payload` ссылается на внутренний буфер `payload_buf_`
   ///          и остаётся валидным только до следующего вызова `read_message()`.
-  /// @throws conserv::db::database_error При разрыве соединения или некорректной длине кадра.
+  /// @throws conserv::db::error При разрыве соединения или некорректной длине кадра.
   /// @throws conserv::timeout_error При превышении таймаута чтения.
   awaitable<backend_message> read_message();
 
@@ -206,7 +206,7 @@ db::row parse_data_row(
 /// @brief Извлекает количество затронутых строк из тега `CommandComplete` (`'C'`) (например, `"INSERT 0 5"` -> `5`).
 std::uint64_t parse_command_complete(std::span<const std::byte> payload);
 
-/// @brief Преобразует `ErrorResponse` (`'E'`) в исключение `db::constraint_error` (`SQLSTATE 23xxx`) или `db::database_error`.
+/// @brief Преобразует `ErrorResponse` (`'E'`) в исключение `db::constraint_error` (`SQLSTATE 23xxx`) или `db::error`.
 [[noreturn]] void throw_pg_error_response(std::span<const std::byte> payload);
 
 

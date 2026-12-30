@@ -31,7 +31,7 @@ std::string_view read_cstring(std::span<const std::byte>& cursor) {
   const auto* end = begin + cursor.size();
   const auto* nul = std::find(begin, end, '\0');
   if (nul == end) {
-    throw db::database_error("malformed PostgreSQL protocol message: missing null terminator");
+    throw db::error("malformed PostgreSQL protocol message: missing null terminator");
   }
   const auto len = static_cast<std::size_t>(nul - begin);
   cursor = cursor.subspan(len + 1);
@@ -111,7 +111,7 @@ awaitable<void> perform_handshake(detail::connection_impl& state, const connecti
 
     if (msg.tag == 'R') {
       if (msg.payload.size() < 4) {
-        throw db::database_error("malformed AuthenticationRequest from PostgreSQL");
+        throw db::error("malformed AuthenticationRequest from PostgreSQL");
       }
       const std::int32_t auth_type = read_be32(msg.payload.data());
       const auto auth_data = msg.payload.subspan(4);
@@ -125,7 +125,7 @@ awaitable<void> perform_handshake(detail::connection_impl& state, const connecti
           break;
         case 5: { // AuthenticationMD5Password (4-byte salt)
           if (auth_data.size() < 4) {
-            throw db::database_error("invalid MD5 salt in PostgreSQL authentication");
+            throw db::error("invalid MD5 salt in PostgreSQL authentication");
           }
           std::array<std::byte, 4> salt{};
           std::memcpy(salt.data(), auth_data.data(), 4);
@@ -144,7 +144,7 @@ awaitable<void> perform_handshake(detail::connection_impl& state, const connecti
             }
           }
           if (!supports_scram) {
-            throw db::database_error("PostgreSQL server requires unsupported SASL mechanism");
+            throw db::error("PostgreSQL server requires unsupported SASL mechanism");
           }
           scram.emplace(cfg.password);
           co_await state.channel.write_sasl_initial("SCRAM-SHA-256", scram->client_first_message());
@@ -153,7 +153,7 @@ awaitable<void> perform_handshake(detail::connection_impl& state, const connecti
         }
         case 11: { // AuthenticationSASLContinue
           if (!scram) {
-            throw db::database_error("unexpected SASLContinue message");
+            throw db::error("unexpected SASLContinue message");
           }
           const std::string_view server_first(
             reinterpret_cast<const char*>(auth_data.data()),
@@ -166,7 +166,7 @@ awaitable<void> perform_handshake(detail::connection_impl& state, const connecti
         }
         case 12: { // AuthenticationSASLFinal
           if (!scram) {
-            throw db::database_error("unexpected SASLFinal message");
+            throw db::error("unexpected SASLFinal message");
           }
           const std::string_view server_final(
             reinterpret_cast<const char*>(auth_data.data()),
@@ -176,7 +176,7 @@ awaitable<void> perform_handshake(detail::connection_impl& state, const connecti
           break;
         }
         default:
-          throw db::database_error(std::format("unsupported PostgreSQL authentication type: {}", auth_type));
+          throw db::error(std::format("unsupported PostgreSQL authentication type: {}", auth_type));
       }
       continue;
     }
@@ -295,7 +295,7 @@ awaitable<std::uint64_t> connection::execute_unlocked(std::string_view sql, std:
           break;
       }
     }
-  } catch (const db::database_error&) {
+  } catch (const db::error&) {
     throw;
   } catch (...) {
     state.broken = true;
@@ -367,7 +367,7 @@ awaitable<std::vector<db::row>> connection::query_unlocked(std::string_view sql,
           break;
       }
     }
-  } catch (const db::database_error&) {
+  } catch (const db::error&) {
     throw;
   } catch (...) {
     state.broken = true;
@@ -479,7 +479,7 @@ generator<db::row*> connection::stream_unlocked(std::string sql, std::vector<db:
       co_await state.channel.write_flush();
       co_await state.channel.flush();
     }
-  } catch (const db::database_error&) {
+  } catch (const db::error&) {
     throw;
   } catch (...) {
     state.broken = true;

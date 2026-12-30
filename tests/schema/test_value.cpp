@@ -173,7 +173,7 @@ TEST(schema_value_test, async_streaming_roundtrip_and_depth_limit) {
         wrapper["child"] = std::move(deep);
         deep = std::move(wrapper);
       }
-      EXPECT_THROW((void)schema::json::encode(deep), schema::schema_error);
+      EXPECT_THROW((void)schema::json::encode(deep), schema::error);
     } catch (...) {
       test_err = std::current_exception();
     }

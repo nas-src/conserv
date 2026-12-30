@@ -15,7 +15,7 @@ using conserv::schema::field;
 using conserv::schema::field_validation_error;
 using conserv::schema::max_recursion_depth;
 using conserv::schema::non_empty;
-using conserv::schema::schema_error;
+using conserv::schema::error;
 using conserv::schema::skip_if_null;
 
 namespace {
@@ -179,13 +179,13 @@ TEST(schema_recursion_test, enforces_max_recursion_depth_on_encode_and_decode) {
     tail = tail->next.get();
   }
 
-  // Сериализация слишком глубокого дерева должна выбрасывать schema_error
-  EXPECT_THROW((void)json::encode(head), schema_error);
+  // Сериализация слишком глубокого дерева должна выбрасывать error
+  EXPECT_THROW((void)json::encode(head), error);
 
   memory_rw_stream out_stream;
-  EXPECT_THROW(run_sync(json::encode(head, out_stream)), schema_error);
+  EXPECT_THROW(run_sync(json::encode(head, out_stream)), error);
 
-  // Десериализация слишком глубокого JSON (синхронная и потоковая) должна выбрасывать schema_error
+  // Десериализация слишком глубокого JSON (синхронная и потоковая) должна выбрасывать error
   std::string deep_json;
   for (std::size_t i = 0; i <= max_recursion_depth + 2; ++i) {
     deep_json.append(R"({"val":1,"next":)");
@@ -195,9 +195,9 @@ TEST(schema_recursion_test, enforces_max_recursion_depth_on_encode_and_decode) {
     deep_json.push_back('}');
   }
 
-  EXPECT_THROW((void)json::decode<linked_node_dto>(deep_json), schema_error);
+  EXPECT_THROW((void)json::decode<linked_node_dto>(deep_json), error);
 
   memory_rw_stream in_stream;
   run_sync(in_stream.write(std::as_bytes(std::span{deep_json})));
-  EXPECT_THROW((void)run_sync(json::decode<linked_node_dto>(in_stream)), schema_error);
+  EXPECT_THROW((void)run_sync(json::decode<linked_node_dto>(in_stream)), error);
 }

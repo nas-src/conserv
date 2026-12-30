@@ -9,7 +9,7 @@ namespace conserv::schema {
 
 /// @brief Базовое исключение для всех ошибок сериализации, десериализации и валидации схем.
 export
-class schema_error : public runtime_error {
+class error : public runtime_error {
 public:
   using runtime_error::runtime_error;
 };
@@ -17,10 +17,10 @@ public:
 
 /// @brief Ошибка синтаксического разбора документа (JSON или YAML) с указанием позиции.
 export
-class parse_error : public schema_error {
+class parse_error : public error {
 public:
   parse_error(std::size_t line, std::size_t column, std::string_view message)
-    : schema_error(std::format("parse error at {}:{}: {}", line, column, message))
+    : error(std::format("parse error at {}:{}: {}", line, column, message))
     , line_(line)
     , column_(column) {
   }
@@ -41,18 +41,18 @@ private:
 
 /// @brief Ошибка несоответствия типа узла при преобразовании `schema::value` в целевой C++ тип.
 export
-class type_mismatch_error : public schema_error {
+class type_mismatch_error : public error {
 public:
-  using schema_error::schema_error;
+  using error::error;
 };
 
 
 /// @brief Ошибка отсутствия обязательного поля при десериализации объекта.
 export
-class missing_field_error : public schema_error {
+class missing_field_error : public error {
 public:
   explicit missing_field_error(std::string_view field_name)
-    : schema_error(std::format("missing required field: '{}'", field_name))
+    : error(std::format("missing required field: '{}'", field_name))
     , field_name_(field_name) {
   }
 
@@ -68,10 +68,10 @@ private:
 /// @brief Базовое исключение для всех ошибок бизнес-валидации DTO
 ///        (как на уровне всей структуры, так и на уровне отдельных полей).
 export
-class validation_error : public schema_error {
+class validation_error : public error {
 public:
   explicit validation_error(std::string_view reason)
-    : schema_error(std::format("validation failed: {}", reason))
+    : error(std::format("validation failed: {}", reason))
     , reason_(reason) {
   }
 
@@ -82,7 +82,7 @@ public:
 
 protected:
   validation_error(std::string full_message, std::string_view reason)
-    : schema_error(std::move(full_message))
+    : error(std::move(full_message))
     , reason_(reason) {
   }
 

@@ -236,7 +236,7 @@ struct codec<value> {
   template <push_writer Writer>
   static void serialize(Writer& writer, const value& v, std::size_t depth = 0) {
     if (depth > max_recursion_depth) {
-      throw schema_error("maximum nesting depth exceeded while serializing schema::value");
+      throw error("maximum nesting depth exceeded while serializing schema::value");
     }
 
     std::visit([&](const auto& item) {
@@ -276,7 +276,7 @@ struct codec<value> {
   template <push_writer Writer>
   static awaitable<void> serialize_to(Writer& writer, const value& v, std::size_t depth = 0) {
     if (depth > max_recursion_depth) {
-      throw schema_error("maximum nesting depth exceeded while serializing schema::value");
+      throw error("maximum nesting depth exceeded while serializing schema::value");
     }
 
     if (const auto* arr = v.get_if<array>()) {
@@ -309,7 +309,7 @@ struct codec<value> {
   template <pull_reader Reader>
   static value deserialize(Reader& reader, std::size_t depth = 0) {
     if (depth > max_recursion_depth) {
-      throw schema_error("maximum nesting depth exceeded while deserializing schema::value");
+      throw error("maximum nesting depth exceeded while deserializing schema::value");
     }
 
     switch (reader.peek()) {
@@ -359,7 +359,7 @@ struct codec<value> {
   template <pull_reader Reader>
   static awaitable<value> deserialize_from(Reader& reader, std::size_t depth = 0) {
     if (depth > max_recursion_depth) {
-      throw schema_error("maximum nesting depth exceeded while deserializing schema::value");
+      throw error("maximum nesting depth exceeded while deserializing schema::value");
     }
 
     if (reader.needs_refill()) {

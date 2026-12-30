@@ -14,7 +14,7 @@ using conserv::uuid;
 using conserv::schema::default_value;
 using conserv::schema::field;
 using conserv::schema::parse_error;
-using conserv::schema::schema_error;
+using conserv::schema::error;
 using conserv::schema::type_mismatch_error;
 
 namespace {

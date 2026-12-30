@@ -27,7 +27,7 @@ awaitable<void> row_reader::refill() {
 
 const conserv::db::value& row_reader::current_cell() const {
   if (col_idx_ >= row_.size()) {
-    throw schema_error("db::row_reader: column index out of range");
+    throw error("db::row_reader: column index out of range");
   }
   return row_.at_raw(col_idx_);
 }
@@ -195,7 +195,7 @@ void row_reader::begin_array() {
 
 void row_reader::end_array() {
   if (!nested_json_.has_value() || nested_depth_ == 0) {
-    throw schema_error("db::row_reader: mismatched end_array()");
+    throw error("db::row_reader: mismatched end_array()");
   }
 
   nested_json_->end_array();
@@ -238,11 +238,11 @@ std::string row_reader::read_key() {
   }
 
   if (!in_row_object_ || !expect_key_ || col_idx_ >= row_.size()) {
-    throw schema_error("db::row_reader: unexpected read_key()");
+    throw error("db::row_reader: unexpected read_key()");
   }
   const auto names = row_.column_names();
   if (col_idx_ >= names.size()) {
-    throw schema_error("db::row has no column names metadata required for schema mapping");
+    throw error("db::row has no column names metadata required for schema mapping");
   }
   expect_key_ = false;
   return names[col_idx_];
@@ -262,7 +262,7 @@ void row_reader::end_object() {
   }
 
   if (!in_row_object_ || col_idx_ < row_.size()) {
-    throw schema_error("db::row_reader: mismatched end_object()");
+    throw error("db::row_reader: mismatched end_object()");
   }
   in_row_object_ = false;
 }
@@ -274,7 +274,7 @@ void row_reader::skip_value() {
   }
 
   if (!in_row_object_ || expect_key_ || col_idx_ >= row_.size()) {
-    throw schema_error("db::row_reader: unexpected skip_value()");
+    throw error("db::row_reader: unexpected skip_value()");
   }
   advance_column();
 }

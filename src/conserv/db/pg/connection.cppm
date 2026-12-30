@@ -73,7 +73,7 @@ public:
   /// @brief Асинхронно устанавливает TCP-соединение с PostgreSQL и выполняет аутентификацию.
   /// @param config Параметры подключения к серверу.
   /// @return Готовое к работе соединение `connection`.
-  /// @throws conserv::db::database_error При ошибке подключения, аутентификации или отклонении сервером.
+  /// @throws conserv::db::error При ошибке подключения, аутентификации или отклонении сервером.
   static awaitable<connection> connect(connection_config config = {});
 
 public:

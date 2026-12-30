@@ -53,7 +53,7 @@ public:
   /// @brief Асинхронно открывает соединение с SQLite и применяет настройки PRAGMA.
   /// @param config Параметры подключения к базе данных.
   /// @return Открытое соединение `connection`.
-  /// @throws conserv::db::database_error При ошибке открытия файла БД или выполнения PRAGMA.
+  /// @throws conserv::db::error При ошибке открытия файла БД или выполнения PRAGMA.
   static awaitable<connection> open(connection_config config = {});
 
 public:

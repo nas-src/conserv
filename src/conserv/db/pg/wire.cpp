@@ -46,7 +46,7 @@ std::string_view read_cstring(std::span<const std::byte>& cursor) {
   const auto* end = begin + cursor.size();
   const auto* nul = std::find(begin, end, '\0');
   if (nul == end) {
-    throw db::database_error("malformed PostgreSQL protocol message: missing null terminator");
+    throw db::error("malformed PostgreSQL protocol message: missing null terminator");
   }
   const auto len = static_cast<std::size_t>(nul - begin);
   cursor = cursor.subspan(len + 1);
@@ -363,7 +363,7 @@ awaitable<backend_message> wire_channel::read_message() {
   const char tag = static_cast<char>(header[0]);
   const std::uint32_t msg_len = read_be<std::uint32_t>(header.data() + 1);
   if (msg_len < 4) {
-    throw db::database_error("invalid PostgreSQL message length (< 4)");
+    throw db::error("invalid PostgreSQL message length (< 4)");
   }
 
   const std::size_t payload_size = static_cast<std::size_t>(msg_len - 4);
@@ -703,7 +703,7 @@ std::string format_literal_element(const db::value& raw) {
 
 std::vector<column_meta> parse_row_description(std::span<const std::byte> payload) {
   if (payload.size() < 2) {
-    throw db::database_error("malformed RowDescription message");
+    throw db::error("malformed RowDescription message");
   }
   const std::int16_t field_count = read_be<std::int16_t>(payload.data());
   auto cursor = payload.subspan(2);
@@ -714,7 +714,7 @@ std::vector<column_meta> parse_row_description(std::span<const std::byte> payloa
   for (std::int16_t i = 0; i < field_count; ++i) {
     const std::string_view name = read_cstring(cursor);
     if (cursor.size() < 18) {
-      throw db::database_error("truncated field descriptor in RowDescription");
+      throw db::error("truncated field descriptor in RowDescription");
     }
     const oid_t type_oid = read_be<std::uint32_t>(cursor.data() + 6);
     const std::int16_t format_code = read_be<std::int16_t>(cursor.data() + 16);
@@ -737,7 +737,7 @@ db::row parse_data_row(
   const db::row::column_names_ptr& column_names
 ) {
   if (payload.size() < 2) {
-    throw db::database_error("malformed DataRow message");
+    throw db::error("malformed DataRow message");
   }
   const std::int16_t col_count = read_be<std::int16_t>(payload.data());
   auto cursor = payload.subspan(2);
@@ -747,7 +747,7 @@ db::row parse_data_row(
 
   for (std::int16_t i = 0; i < col_count; ++i) {
     if (cursor.size() < 4) {
-      throw db::database_error("truncated column length in DataRow");
+      throw db::error("truncated column length in DataRow");
     }
     const std::int32_t len = read_be<std::int32_t>(cursor.data());
     cursor = cursor.subspan(4);
@@ -759,7 +759,7 @@ db::row parse_data_row(
 
     const auto ulen = static_cast<std::size_t>(len);
     if (cursor.size() < ulen) {
-      throw db::database_error("truncated column data in DataRow");
+      throw db::error("truncated column data in DataRow");
     }
 
     const auto field_bytes = cursor.subspan(0, ulen);
@@ -842,7 +842,7 @@ std::uint64_t parse_command_complete(std::span<const std::byte> payload) {
     throw db::constraint_error(full_msg);
   }
 
-  throw db::database_error(full_msg);
+  throw db::error(full_msg);
 }
 
 

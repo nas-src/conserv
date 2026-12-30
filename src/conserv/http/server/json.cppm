@@ -46,7 +46,7 @@ public:
       co_return json_body(co_await schema::json::decode<T>(bounded));
     } catch (const length_error& err) {
       throw payload_too_large_error(err.what());
-    } catch (const schema::schema_error& err) {
+    } catch (const schema::error& err) {
       throw bad_request_error(err.what());
     }
   }

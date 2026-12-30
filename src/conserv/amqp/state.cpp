@@ -101,7 +101,7 @@ void channel_state::on_method(class_id cid, std::uint16_t method_id, std::span<c
 
     if (unexpected) {
       fail_all(std::make_exception_ptr(
-        amqp_error(505, "unexpected Basic.Deliver while previous delivery incomplete")
+        error(505, "unexpected Basic.Deliver while previous delivery incomplete")
       ));
     }
     return;
@@ -179,7 +179,7 @@ void channel_state::on_header(std::span<const std::byte> payload) {
   }
 
   if (unexpected) {
-    fail_all(std::make_exception_ptr(amqp_error(505, "unexpected AMQP Content Header frame")));
+    fail_all(std::make_exception_ptr(error(505, "unexpected AMQP Content Header frame")));
     return;
   }
 
@@ -218,11 +218,11 @@ void channel_state::on_body(std::span<const std::byte> payload) {
   }
 
   if (unexpected) {
-    fail_all(std::make_exception_ptr(amqp_error(505, "unexpected AMQP Content Body frame")));
+    fail_all(std::make_exception_ptr(error(505, "unexpected AMQP Content Body frame")));
     return;
   }
   if (oversized) {
-    fail_all(std::make_exception_ptr(amqp_error(505, "AMQP Content Body exceeds declared body size")));
+    fail_all(std::make_exception_ptr(error(505, "AMQP Content Body exceeds declared body size")));
     return;
   }
 
@@ -329,7 +329,7 @@ void channel_state::dispatch_delivery(delivery&& msg) {
   }
   if (target_queue && !target_queue->try_put(std::move(msg))) {
     fail_all(std::make_exception_ptr(
-      amqp_error(503, "AMQP consumer delivery buffer overflow (max_queue_size exceeded)")
+      error(503, "AMQP consumer delivery buffer overflow (max_queue_size exceeded)")
     ));
   }
 }
@@ -449,7 +449,7 @@ awaitable<raw_frame> connection_state::read_frame_direct() {
   const std::uint32_t size = hr.read_u32();
 
   if (frame_max_ > 0 && size > frame_max_) {
-    throw amqp_error(501, std::format("AMQP frame size {} exceeds negotiated frame_max {}", size, frame_max_));
+    throw error(501, std::format("AMQP frame size {} exceeds negotiated frame_max {}", size, frame_max_));
   }
 
   frame.payload.resize(size);
@@ -460,7 +460,7 @@ awaitable<raw_frame> connection_state::read_frame_direct() {
   std::array<std::byte, 1> end_marker{};
   co_await reader_.read_exact(end_marker);
   if (end_marker[0] != frame_end_octet) {
-    throw amqp_error(501, "invalid AMQP frame end octet (expected 0xCE)");
+    throw error(501, "invalid AMQP frame end octet (expected 0xCE)");
   }
 
   co_return frame;
@@ -530,7 +530,7 @@ std::shared_ptr<channel_state> connection_state::allocate_channel() {
       return ch;
     }
   }
-  throw amqp_error(503, "maximum number of AMQP channels reached");
+  throw error(503, "maximum number of AMQP channels reached");
 }
 
 

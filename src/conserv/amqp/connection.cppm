@@ -74,7 +74,7 @@ public:
   /// @param opts Параметры хоста, учётных данных, vhost, таймаутов и heartbeat.
   /// @return Готовый к работе экземпляр `connection`.
   /// @throws conserv::amqp::authentication_error При неверном логине/пароле или отсутствии прав на vhost.
-  /// @throws conserv::amqp::amqp_error При ошибке согласования параметров протокола AMQP.
+  /// @throws conserv::amqp::error При ошибке согласования параметров протокола AMQP.
   /// @throws conserv::timeout_error При превышении `connect_timeout`.
   /// @throws conserv::system_error При сетевой ошибке подключения.
   static awaitable<connection> connect(connection_options opts = {});
@@ -110,7 +110,7 @@ public:
   /// @brief Открывает новый логический канал (`Channel.Open`) внутри текущего соединения.
   /// @return Готовый к работе экземпляр `channel`.
   /// @throws conserv::amqp::connection_closed_error Если соединение закрыто.
-  /// @throws conserv::amqp::amqp_error Если достигнут лимит `channel_max` или брокер отклонил открытие канала.
+  /// @throws conserv::amqp::error Если достигнут лимит `channel_max` или брокер отклонил открытие канала.
   /// @throws conserv::timeout_error При превышении `rpc_timeout`.
   awaitable<channel> open_channel();
 

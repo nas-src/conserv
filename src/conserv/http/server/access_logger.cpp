@@ -66,7 +66,7 @@ middleware_fn access_logger(access_logger_config config) {
 
     try {
       co_await next(ctx, scope);
-    } catch (const http::http_error& ex) {
+    } catch (const http::error& ex) {
       const auto code = static_cast<std::uint16_t>(ex.status());
       const auto lvl = code >= 500 ? cfg.server_error_level : cfg.client_error_level;
       log_entry(lvl, code, ex.what(), ex.location());

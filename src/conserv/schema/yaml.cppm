@@ -46,7 +46,7 @@ public:
   void write_int(std::int64_t v);
 
   /// @brief Записывает число с плавающей точкой.
-  /// @throws conserv::schema::schema_error Если значение является `NaN` или `Infinity`.
+  /// @throws conserv::schema::error Если значение является `NaN` или `Infinity`.
   void write_double(double v);
 
   /// @brief Записывает строку UTF-8: многострочный текст оформляется как литеральный блок `|`,
@@ -57,18 +57,18 @@ public:
   void begin_array();
 
   /// @brief Завершает текущую последовательность YAML (пустая последовательность записывается как `[]`).
-  /// @throws conserv::schema::schema_error При нарушении баланса вложенности контейнеров.
+  /// @throws conserv::schema::error При нарушении баланса вложенности контейнеров.
   void end_array();
 
   /// @brief Начинает отображение YAML (`key: value`).
   void begin_object();
 
   /// @brief Записывает имя ключа очередного поля внутри открытого отображения YAML.
-  /// @throws conserv::schema::schema_error Если вызов выполнен вне отображения или ожидается значение.
+  /// @throws conserv::schema::error Если вызов выполнен вне отображения или ожидается значение.
   void write_key(std::string_view key);
 
   /// @brief Завершает текущее отображение YAML (пустое отображение записывается как `{}`).
-  /// @throws conserv::schema::schema_error При нарушении баланса вложенности контейнеров или отсутствии значения после ключа.
+  /// @throws conserv::schema::error При нарушении баланса вложенности контейнеров или отсутствии значения после ключа.
   void end_object();
 
   /// @brief Возвращает `true`, если внутренний буфер достиг `k_chunk_size` и требует асинхронного сброса.

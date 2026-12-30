@@ -50,12 +50,12 @@ void validate_header_and_signature(
 
   const auto dot1 = token.find('.');
   if (dot1 == std::string_view::npos) {
-    throw jwt_error("malformed JWT: missing first '.' separator");
+    throw error("malformed JWT: missing first '.' separator");
   }
 
   const auto dot2 = token.find('.', dot1 + 1);
   if (dot2 == std::string_view::npos || token.find('.', dot2 + 1) != std::string_view::npos) {
-    throw jwt_error("malformed JWT: expected exactly 3 dot-separated segments");
+    throw error("malformed JWT: expected exactly 3 dot-separated segments");
   }
 
   const std::string_view hdr_b64 = token.substr(0, dot1);
@@ -64,13 +64,13 @@ void validate_header_and_signature(
   const std::string_view signing_input = token.substr(0, dot2);
 
   if (hdr_b64.empty() || payload_b64.empty() || (opts.verify_signature && sig_b64.empty())) {
-    throw jwt_error("malformed JWT: empty segment");
+    throw error("malformed JWT: empty segment");
   }
 
   // 1. Декодируем и валидируем заголовок
   const auto hdr_bytes = codec::base64::decode_url(hdr_b64);
   if (!hdr_bytes) {
-    throw jwt_error("malformed JWT header: invalid base64url encoding");
+    throw error("malformed JWT header: invalid base64url encoding");
   }
   const std::string_view hdr_json(reinterpret_cast<const char*>(hdr_bytes->data()), hdr_bytes->size());
 
@@ -78,7 +78,7 @@ void validate_header_and_signature(
   try {
     hdr = schema::json::decode<jwt_header>(hdr_json);
   } catch (const std::exception&) {
-    throw jwt_error("malformed JWT header: invalid JSON");
+    throw error("malformed JWT header: invalid JSON");
   }
 
   // 2. Если включена проверка подписи — сверяем алгоритм и HMAC
@@ -97,7 +97,7 @@ void validate_header_and_signature(
   // 3. Декодируем payload
   const auto payload_bytes = codec::base64::decode_url(payload_b64);
   if (!payload_bytes) {
-    throw jwt_error("malformed JWT payload: invalid base64url encoding");
+    throw error("malformed JWT payload: invalid base64url encoding");
   }
   out_payload_json.assign(
     reinterpret_cast<const char*>(payload_bytes->data()),
@@ -115,11 +115,11 @@ void validate_registered_claims(std::string_view payload_json, const verify_opti
   try {
     doc = schema::json::decode<schema::value>(payload_json);
   } catch (const std::exception&) {
-    throw jwt_error("malformed JWT payload: invalid JSON");
+    throw error("malformed JWT payload: invalid JSON");
   }
 
   if (!doc.is_object()) {
-    throw jwt_error("malformed JWT payload: root must be a JSON object");
+    throw error("malformed JWT payload: root must be a JSON object");
   }
 
   if (opts.verify_time) {
@@ -131,7 +131,7 @@ void validate_registered_claims(std::string_view payload_json, const verify_opti
 
     if (doc.contains("exp") && !doc["exp"].is_null()) {
       if (!doc["exp"].is_number()) {
-        throw jwt_error("invalid 'exp' claim type: expected numeric timestamp");
+        throw error("invalid 'exp' claim type: expected numeric timestamp");
       }
       const auto exp_sec = doc["exp"].as<std::int64_t>();
       if (now_sec >= exp_sec + leeway_sec) {
@@ -141,7 +141,7 @@ void validate_registered_claims(std::string_view payload_json, const verify_opti
 
     if (doc.contains("nbf") && !doc["nbf"].is_null()) {
       if (!doc["nbf"].is_number()) {
-        throw jwt_error("invalid 'nbf' claim type: expected numeric timestamp");
+        throw error("invalid 'nbf' claim type: expected numeric timestamp");
       }
       const auto nbf_sec = doc["nbf"].as<std::int64_t>();
       if (now_sec + leeway_sec < nbf_sec) {
@@ -153,7 +153,7 @@ void validate_registered_claims(std::string_view payload_json, const verify_opti
   if (opts.expected_issuer.has_value()) {
     if (!doc.contains("iss") || !doc["iss"].is_string() ||
         doc["iss"].as<std::string_view>() != *opts.expected_issuer) {
-      throw jwt_error("JWT 'iss' (issuer) claim mismatch");
+      throw error("JWT 'iss' (issuer) claim mismatch");
     }
   }
 
@@ -173,7 +173,7 @@ void validate_registered_claims(std::string_view payload_json, const verify_opti
       }
     }
     if (!aud_matched) {
-      throw jwt_error("JWT 'aud' (audience) claim mismatch");
+      throw error("JWT 'aud' (audience) claim mismatch");
     }
   }
 }

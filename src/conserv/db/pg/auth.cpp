@@ -69,22 +69,22 @@ std::string scram_client::process_server_first(std::string_view server_first) {
   const std::string_view iter_str = find_scram_attr(server_first, 'i');
 
   if (combined_nonce.empty() || salt_b64.empty() || iter_str.empty()) {
-    throw db::database_error("malformed SCRAM server-first-message from PostgreSQL");
+    throw db::error("malformed SCRAM server-first-message from PostgreSQL");
   }
 
   if (!combined_nonce.starts_with(client_nonce_) || combined_nonce.size() <= client_nonce_.size()) {
-    throw db::database_error("invalid server nonce in SCRAM-SHA-256 authentication");
+    throw db::error("invalid server nonce in SCRAM-SHA-256 authentication");
   }
 
   std::uint32_t iterations = 0;
   auto [ptr, ec] = std::from_chars(iter_str.data(), iter_str.data() + iter_str.size(), iterations);
   if (ec != std::errc{} || ptr != iter_str.data() + iter_str.size() || iterations == 0) {
-    throw db::database_error("invalid iteration count in SCRAM-SHA-256 authentication");
+    throw db::error("invalid iteration count in SCRAM-SHA-256 authentication");
   }
 
   const auto salt = codec::base64::decode(salt_b64);
   if (!salt.has_value()) {
-    throw db::database_error("invalid base64 salt in SCRAM-SHA-256 server-first-message");
+    throw db::error("invalid base64 salt in SCRAM-SHA-256 server-first-message");
   }
 
   const auto salted_password = crypto::pbkdf2::sha256(password_, *salt, iterations);
@@ -133,18 +133,18 @@ std::string scram_client::process_server_first(std::string_view server_first) {
 void scram_client::verify_server_final(std::string_view server_final) const {
   const std::string_view err = find_scram_attr(server_final, 'e');
   if (!err.empty()) {
-    throw db::database_error(std::format("SCRAM-SHA-256 authentication failed: {}", err));
+    throw db::error(std::format("SCRAM-SHA-256 authentication failed: {}", err));
   }
 
   const std::string_view verifier_b64 = find_scram_attr(server_final, 'v');
   if (verifier_b64.empty()) {
-    throw db::database_error("missing server signature verifier in SCRAM-SHA-256 server-final-message");
+    throw db::error("missing server signature verifier in SCRAM-SHA-256 server-final-message");
   }
 
   const auto decoded = codec::base64::decode(verifier_b64);
   if (!decoded.has_value() ||
       !std::ranges::equal(*decoded, std::as_bytes(std::span{server_signature_}))) {
-    throw db::database_error("SCRAM-SHA-256 server signature verification failed");
+    throw db::error("SCRAM-SHA-256 server signature verification failed");
   }
 }
 

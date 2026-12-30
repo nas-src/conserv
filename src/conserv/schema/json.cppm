@@ -49,7 +49,7 @@ public:
   void write_int(std::int64_t v);
 
   /// @brief Записывает число с плавающей точкой.
-  /// @throws conserv::schema::schema_error Если значение является `NaN` или `Infinity`.
+  /// @throws conserv::schema::error Если значение является `NaN` или `Infinity`.
   void write_double(double v);
 
   /// @brief Записывает строку UTF-8 с экранированием спецсимволов согласно RFC 8259.
@@ -59,18 +59,18 @@ public:
   void begin_array();
 
   /// @brief Закрывает текущий JSON-массив (`]`).
-  /// @throws conserv::schema::schema_error При нарушении баланса вложенности контейнеров.
+  /// @throws conserv::schema::error При нарушении баланса вложенности контейнеров.
   void end_array();
 
   /// @brief Открывает JSON-объект (`{`).
   void begin_object();
 
   /// @brief Записывает имя ключа очередного поля внутри открытого JSON-объекта.
-  /// @throws conserv::schema::schema_error Если вызов выполнен вне объекта или ожидается значение.
+  /// @throws conserv::schema::error Если вызов выполнен вне объекта или ожидается значение.
   void write_key(std::string_view key);
 
   /// @brief Закрывает текущий JSON-объект (`}`).
-  /// @throws conserv::schema::schema_error При нарушении баланса вложенности контейнеров или отсутствии значения после ключа.
+  /// @throws conserv::schema::error При нарушении баланса вложенности контейнеров или отсутствии значения после ключа.
   void end_object();
 
   /// @brief Возвращает `true`, если внутренний буфер достиг `k_chunk_size` и требует асинхронного сброса.

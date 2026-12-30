@@ -28,7 +28,7 @@ void throw_if_sqlite_error(int rc, sqlite3* db, std::string_view context) {
   if (primary_code == SQLITE_CONSTRAINT) {
     throw db::constraint_error(text);
   }
-  throw db::database_error(text);
+  throw db::error(text);
 }
 
 
@@ -147,7 +147,7 @@ awaitable<connection> connection::open(connection_config config) {
       if (fk_rc != SQLITE_OK) {
         std::string msg = err ? err : "failed to enable foreign_keys";
         sqlite3_free(err);
-        throw db::database_error(msg);
+        throw db::error(msg);
       }
     }
 
@@ -157,7 +157,7 @@ awaitable<connection> connection::open(connection_config config) {
       if (wal_rc != SQLITE_OK) {
         std::string msg = err ? err : "failed to enable WAL mode";
         sqlite3_free(err);
-        throw db::database_error(msg);
+        throw db::error(msg);
       }
     }
   });

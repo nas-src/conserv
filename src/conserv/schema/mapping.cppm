@@ -316,12 +316,12 @@ concept has_deserializer = pull_reader<Reader> && requires(Reader& r, std::size_
 /// @param writer Целевой писатель формата (`json::writer`, `yaml::writer` и др.).
 /// @param val Сериализуемое значение.
 /// @param depth Текущая глубина рекурсии (защита от переполнения стека по `max_recursion_depth`).
-/// @throws conserv::schema::schema_error При превышении глубины вложенности или ошибке формата.
+/// @throws conserv::schema::error При превышении глубины вложенности или ошибке формата.
 export
 template <push_writer Writer, typename T>
 void serialize_sync(Writer& writer, const T& val, std::size_t depth = 0) {
   if (depth > max_recursion_depth) {
-    throw schema_error("maximum nesting depth exceeded during serialization");
+    throw error("maximum nesting depth exceeded during serialization");
   }
   using U = std::remove_cvref_t<T>;
   static_assert(has_serializer<U, Writer>, "Type T has no conserv::schema::codec<T>::serialize specialization");
@@ -337,12 +337,12 @@ void serialize_sync(Writer& writer, const T& val, std::size_t depth = 0) {
 /// @param writer Потоковый писатель формата.
 /// @param val Сериализуемое значение.
 /// @param depth Текущая глубина рекурсии.
-/// @throws conserv::schema::schema_error При превышении глубины вложенности или ошибке формата.
+/// @throws conserv::schema::error При превышении глубины вложенности или ошибке формата.
 export
 template <push_writer Writer, typename T>
 awaitable<void> serialize_to(Writer& writer, const T& val, std::size_t depth = 0) {
   if (depth > max_recursion_depth) {
-    throw schema_error("maximum nesting depth exceeded during serialization");
+    throw error("maximum nesting depth exceeded during serialization");
   }
   using U = std::remove_cvref_t<T>;
   static_assert(has_serializer<U, Writer>, "Type T has no conserv::schema::codec<T>::serialize specialization");
@@ -372,7 +372,7 @@ export
 template <typename T, pull_reader Reader>
 T deserialize_sync(Reader& reader, std::size_t depth = 0) {
   if (depth > max_recursion_depth) {
-    throw schema_error("maximum nesting depth exceeded during deserialization");
+    throw error("maximum nesting depth exceeded during deserialization");
   }
   using U = std::remove_cvref_t<T>;
   static_assert(has_deserializer<U, Reader>, "Type T has no conserv::schema::codec<T>::deserialize specialization");
@@ -397,7 +397,7 @@ export
 template <typename T, pull_reader Reader>
 awaitable<T> deserialize_from(Reader& reader, std::size_t depth = 0) {
   if (depth > max_recursion_depth) {
-    throw schema_error("maximum nesting depth exceeded during deserialization");
+    throw error("maximum nesting depth exceeded during deserialization");
   }
   using U = std::remove_cvref_t<T>;
   static_assert(has_deserializer<U, Reader>, "Type T has no conserv::schema::codec<T>::deserialize specialization");
@@ -621,7 +621,7 @@ struct codec<std::chrono::year_month_day> {
   template <push_writer Writer>
   static void serialize(Writer& writer, const std::chrono::year_month_day& val, std::size_t = 0) {
     if (!val.ok()) {
-      throw schema_error("invalid calendar date (year_month_day)");
+      throw error("invalid calendar date (year_month_day)");
     }
     writer.write_string(std::format("{:%F}", val));
   }
@@ -661,7 +661,7 @@ struct codec<E> {
         return;
       }
     }
-    throw schema_error("unmapped enum value during serialization");
+    throw error("unmapped enum value during serialization");
   }
 
   template <pull_reader Reader>

@@ -258,7 +258,7 @@ int main() {
     (void)jwt::decode<token_claims>(token, "wrong-secret", {
       .expected_alg = jwt::algorithm::hs256,
     });
-  } catch (const jwt::jwt_error& err) {
+  } catch (const jwt::error& err) {
     std::println("rejected: {}", err.what());
   }
 }

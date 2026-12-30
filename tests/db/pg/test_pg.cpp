@@ -11,7 +11,7 @@ using conserv::awaitable;
 using conserv::event_loop;
 using conserv::uuid;
 using conserv::db::constraint_error;
-using conserv::db::database_error;
+using conserv::db::error;
 using conserv::db::pg::bound_type;
 using conserv::db::pg::connection;
 using conserv::db::pg::connection_config;

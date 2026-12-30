@@ -62,7 +62,7 @@ void writer::before_value() {
   auto& top = stack_.back();
   if (top.kind == scope_kind::object) {
     if (!expecting_value_after_key_) {
-      throw schema_error("json::writer: expected write_key() before value inside object");
+      throw error("json::writer: expected write_key() before value inside object");
     }
     expecting_value_after_key_ = false;
     return;
@@ -101,7 +101,7 @@ void writer::write_int(std::int64_t v) {
 
 void writer::write_double(double v) {
   if (!std::isfinite(v)) {
-    throw schema_error("cannot serialize non-finite floating-point value (NaN/Infinity) to JSON");
+    throw error("cannot serialize non-finite floating-point value (NaN/Infinity) to JSON");
   }
   before_value();
   char tmp[64];
@@ -148,7 +148,7 @@ void writer::begin_array() {
 
 void writer::end_array() {
   if (stack_.empty() || stack_.back().kind != scope_kind::array) {
-    throw schema_error("json::writer: mismatched end_array()");
+    throw error("json::writer: mismatched end_array()");
   }
   const bool had_elements = stack_.back().has_elements;
   stack_.pop_back();
@@ -169,7 +169,7 @@ void writer::begin_object() {
 
 void writer::write_key(std::string_view key) {
   if (stack_.empty() || stack_.back().kind != scope_kind::object || expecting_value_after_key_) {
-    throw schema_error("json::writer: unexpected write_key()");
+    throw error("json::writer: unexpected write_key()");
   }
 
   auto& top = stack_.back();
@@ -192,7 +192,7 @@ void writer::write_key(std::string_view key) {
 
 void writer::end_object() {
   if (stack_.empty() || stack_.back().kind != scope_kind::object || expecting_value_after_key_) {
-    throw schema_error("json::writer: mismatched end_object()");
+    throw error("json::writer: mismatched end_object()");
   }
   const bool had_elements = stack_.back().has_elements;
   stack_.pop_back();

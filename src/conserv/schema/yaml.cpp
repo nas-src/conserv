@@ -285,7 +285,7 @@ void writer::write_int(std::int64_t v) {
 
 void writer::write_double(double v) {
   if (!std::isfinite(v)) {
-    throw schema_error("cannot serialize non-finite floating-point value (NaN/Infinity) to YAML");
+    throw error("cannot serialize non-finite floating-point value (NaN/Infinity) to YAML");
   }
   before_scalar();
   char tmp[64];
@@ -330,7 +330,7 @@ void writer::begin_array() {
 
 void writer::end_array() {
   if (stack_.empty() || stack_.back().kind != scope_kind::array) {
-    throw schema_error("yaml::writer: mismatched end_array()");
+    throw error("yaml::writer: mismatched end_array()");
   }
   auto& out = active_buffer();
   if (!stack_.back().has_elements) {
@@ -375,7 +375,7 @@ void writer::begin_object() {
 
 void writer::write_key(std::string_view key) {
   if (stack_.empty() || stack_.back().kind != scope_kind::object || after_key_) {
-    throw schema_error("yaml::writer: unexpected write_key()");
+    throw error("yaml::writer: unexpected write_key()");
   }
   auto& top = stack_.back();
   auto& out = active_buffer();
@@ -400,7 +400,7 @@ void writer::write_key(std::string_view key) {
 
 void writer::end_object() {
   if (stack_.empty() || stack_.back().kind != scope_kind::object || after_key_) {
-    throw schema_error("yaml::writer: mismatched end_object()");
+    throw error("yaml::writer: mismatched end_object()");
   }
   auto& out = active_buffer();
   if (!stack_.back().has_elements) {
@@ -864,7 +864,7 @@ void reader::begin_array() {
 
 void reader::end_array() {
   if (stack_.empty() || stack_.back().kind != frame_kind::array) {
-    throw schema_error("yaml::reader: mismatched end_array()");
+    throw error("yaml::reader: mismatched end_array()");
   }
   stack_.pop_back();
   advance_parent_sequence_if_needed();
@@ -895,7 +895,7 @@ void reader::begin_object() {
 
 std::string reader::read_key() {
   if (stack_.empty() || stack_.back().kind != frame_kind::object || !stack_.back().expect_key) {
-    throw schema_error("yaml::reader: unexpected read_key()");
+    throw error("yaml::reader: unexpected read_key()");
   }
   skip_empty_lines();
   auto& cur = lines_[idx_];
@@ -938,7 +938,7 @@ std::string reader::read_key() {
 
 void reader::end_object() {
   if (stack_.empty() || stack_.back().kind != frame_kind::object || !stack_.back().expect_key) {
-    throw schema_error("yaml::reader: mismatched end_object()");
+    throw error("yaml::reader: mismatched end_object()");
   }
   stack_.pop_back();
   advance_parent_sequence_if_needed();

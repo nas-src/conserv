@@ -289,7 +289,7 @@ bool byte_reader::empty() const noexcept {
 
 std::uint8_t byte_reader::read_u8() {
   if (remaining() < 1) {
-    throw amqp_error("unexpected end of AMQP frame while reading uint8");
+    throw error("unexpected end of AMQP frame while reading uint8");
   }
   return static_cast<std::uint8_t>(data_[pos_++]);
 }
@@ -302,7 +302,7 @@ std::int8_t byte_reader::read_i8() {
 
 std::uint16_t byte_reader::read_u16() {
   if (remaining() < 2) {
-    throw amqp_error("unexpected end of AMQP frame while reading uint16");
+    throw error("unexpected end of AMQP frame while reading uint16");
   }
   const auto b0 = static_cast<std::uint16_t>(data_[pos_++]);
   const auto b1 = static_cast<std::uint16_t>(data_[pos_++]);
@@ -317,7 +317,7 @@ std::int16_t byte_reader::read_i16() {
 
 std::uint32_t byte_reader::read_u32() {
   if (remaining() < 4) {
-    throw amqp_error("unexpected end of AMQP frame while reading uint32");
+    throw error("unexpected end of AMQP frame while reading uint32");
   }
   const auto b0 = static_cast<std::uint32_t>(data_[pos_++]);
   const auto b1 = static_cast<std::uint32_t>(data_[pos_++]);
@@ -375,7 +375,7 @@ std::string byte_reader::read_longstr() {
 
 std::span<const std::byte> byte_reader::read_bytes(std::size_t count) {
   if (remaining() < count) {
-    throw amqp_error("unexpected end of AMQP frame while reading byte slice");
+    throw error("unexpected end of AMQP frame while reading byte slice");
   }
   auto slice = data_.subspan(pos_, count);
   pos_ += count;
@@ -441,7 +441,7 @@ field_value byte_reader::read_field_value() {
   case 'T':
     return field_value{std::chrono::system_clock::time_point{std::chrono::seconds{read_u64()}}};
   default:
-    throw amqp_error(std::format("unsupported AMQP field-value tag: '{}'", tag));
+    throw error(std::format("unsupported AMQP field-value tag: '{}'", tag));
   }
 }
 

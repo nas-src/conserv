@@ -34,7 +34,7 @@ void expect_method(
   detail::byte_reader& out_args
 ) {
   if (frame.channel != expected_channel || frame.type != detail::frame_type::method) {
-    throw amqp_error(501, "unexpected AMQP frame during handshake");
+    throw error(501, "unexpected AMQP frame during handshake");
   }
   out_args = detail::byte_reader(frame.payload);
   const auto cid = static_cast<detail::class_id>(out_args.read_u16());
@@ -46,11 +46,11 @@ void expect_method(
     if (code == 403 || code == 530) {
       throw authentication_error(code, text);
     }
-    throw amqp_error(code, text);
+    throw error(code, text);
   }
 
   if (cid != expected_cid || mid != expected_mid) {
-    throw amqp_error(
+    throw error(
       501,
       std::format(
         "unexpected AMQP method ({}, {}) during handshake, expected ({}, {})",

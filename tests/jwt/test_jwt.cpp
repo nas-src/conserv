@@ -182,14 +182,14 @@ TEST(jwt_test, rejects_algorithm_mismatch_and_alg_none) {
 TEST(jwt_test, rejects_malformed_tokens_and_invalid_base64url) {
   constexpr std::string_view secret = "secret";
 
-  EXPECT_THROW((void)jwt::decode<sample_claims>("", secret), jwt::jwt_error);
-  EXPECT_THROW((void)jwt::decode<sample_claims>("only-one-part", secret), jwt::jwt_error);
-  EXPECT_THROW((void)jwt::decode<sample_claims>("two.parts", secret), jwt::jwt_error);
-  EXPECT_THROW((void)jwt::decode<sample_claims>("a.b.c.d", secret), jwt::jwt_error);
-  EXPECT_THROW((void)jwt::decode<sample_claims>("..sig", secret), jwt::jwt_error);
+  EXPECT_THROW((void)jwt::decode<sample_claims>("", secret), jwt::error);
+  EXPECT_THROW((void)jwt::decode<sample_claims>("only-one-part", secret), jwt::error);
+  EXPECT_THROW((void)jwt::decode<sample_claims>("two.parts", secret), jwt::error);
+  EXPECT_THROW((void)jwt::decode<sample_claims>("a.b.c.d", secret), jwt::error);
+  EXPECT_THROW((void)jwt::decode<sample_claims>("..sig", secret), jwt::error);
 
   // Битый Base64URL в заголовке (невалидные символы '!' и '$')
-  EXPECT_THROW((void)jwt::decode<sample_claims>("!!!invalid$$$.e30.sig", secret), jwt::jwt_error);
+  EXPECT_THROW((void)jwt::decode<sample_claims>("!!!invalid$$$.e30.sig", secret), jwt::error);
 
   // Валидный заголовок и подпись, но битый Base64URL в payload
   const std::string valid_hdr = b64::encode_url(R"({"alg":"HS512","typ":"JWT"})", false);
@@ -198,7 +198,7 @@ TEST(jwt_test, rejects_malformed_tokens_and_invalid_base64url) {
   const std::string valid_sig = jwt::detail::compute_signature_b64url(jwt::algorithm::hs512, secret, signing_input);
   const std::string bad_payload_token = std::format("{}.{}", signing_input, valid_sig);
 
-  EXPECT_THROW((void)jwt::decode<sample_claims>(bad_payload_token, secret), jwt::jwt_error);
+  EXPECT_THROW((void)jwt::decode<sample_claims>(bad_payload_token, secret), jwt::error);
 }
 
 
@@ -267,11 +267,11 @@ TEST(jwt_test, validates_issuer_and_audience) {
 
   jwt::verify_options wrong_iss_opts{};
   wrong_iss_opts.expected_issuer = "other-issuer";
-  EXPECT_THROW((void)jwt::decode<sample_claims>(token, secret, wrong_iss_opts), jwt::jwt_error);
+  EXPECT_THROW((void)jwt::decode<sample_claims>(token, secret, wrong_iss_opts), jwt::error);
 
   jwt::verify_options wrong_aud_opts{};
   wrong_aud_opts.expected_audience = "other-service";
-  EXPECT_THROW((void)jwt::decode<sample_claims>(token, secret, wrong_aud_opts), jwt::jwt_error);
+  EXPECT_THROW((void)jwt::decode<sample_claims>(token, secret, wrong_aud_opts), jwt::error);
 
   // Проверка aud в виде массива строк ["billing", "analytics"]
   const std::string multi_aud_token = jwt::encode(
@@ -286,5 +286,5 @@ TEST(jwt_test, validates_issuer_and_audience) {
 
   jwt::verify_options multi_bad_opts{};
   multi_bad_opts.expected_audience = "unknown";
-  EXPECT_THROW((void)jwt::decode<multi_aud_claims>(multi_aud_token, secret, multi_bad_opts), jwt::jwt_error);
+  EXPECT_THROW((void)jwt::decode<multi_aud_claims>(multi_aud_token, secret, multi_bad_opts), jwt::error);
 }

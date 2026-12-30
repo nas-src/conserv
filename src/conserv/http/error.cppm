@@ -10,14 +10,14 @@ namespace conserv::http {
 
 /// @brief Базовое исключение HTTP-обработчика, несущее код состояния ответа.
 export
-class http_error : public system_error {
+class error : public runtime_error {
 public:
-  http_error(
+  error(
     http::status code,
     std::string_view what,
     std::source_location loc = std::source_location::current()
   )
-    : system_error(std::errc::protocol_error, what, loc)
+    : runtime_error(what, loc)
     , status_(code) {
   }
 
@@ -33,26 +33,26 @@ private:
 
 /// @brief Исключение для некорректного HTTP-запроса (HTTP 400).
 export
-class bad_request_error : public http_error {
+class bad_request_error : public error {
 public:
   explicit bad_request_error(
     std::string_view what,
     std::source_location loc = std::source_location::current()
   )
-    : http_error(http::status::bad_request, what, loc) {
+    : error(http::status::bad_request, what, loc) {
   }
 };
 
 
 /// @brief Исключение при превышении допустимого размера тела HTTP-запроса (HTTP 413).
 export
-class payload_too_large_error : public http_error {
+class payload_too_large_error : public error {
 public:
   explicit payload_too_large_error(
     std::string_view what,
     std::source_location loc = std::source_location::current()
   )
-    : http_error(http::status::payload_too_large, what, loc) {
+    : error(http::status::payload_too_large, what, loc) {
   }
 };
 

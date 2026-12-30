@@ -13,13 +13,13 @@ namespace conserv::amqp {
 /// или `501 Frame Error`), текстовое описание причины (`reply_text`) и координаты
 /// точки выброса исключения (`std::source_location`).
 export
-class amqp_error : public runtime_error {
+class error : public runtime_error {
 public:
   /// @brief Создаёт исключение на основе кода и текста ответа AMQP-брокера.
   /// @param reply_code Код ошибки протокола AMQP 0-9-1.
   /// @param reply_text Текстовое описание ошибки от брокера.
   /// @param loc Координаты исходного кода в точке выброса исключения.
-  amqp_error(
+  error(
     std::uint16_t reply_code,
     std::string_view reply_text,
     std::source_location loc = std::source_location::current()
@@ -32,7 +32,7 @@ public:
   /// @brief Создаёт исключение с произвольным описанием клиентской или транспортной ошибки AMQP.
   /// @param what Текстовое описание ошибки.
   /// @param loc Координаты исходного кода в точке выброса исключения.
-  explicit amqp_error(
+  explicit error(
     std::string_view what,
     std::source_location loc = std::source_location::current()
   )
@@ -54,25 +54,25 @@ private:
 /// @brief Исключение при ошибке аутентификации SASL (`403 Access Refused`) или
 ///        отказе в доступе к виртуальному хосту (`530 Not Allowed`).
 export
-class authentication_error : public amqp_error {
+class authentication_error : public error {
 public:
-  using amqp_error::amqp_error;
+  using error::error;
 };
 
 
 /// @brief Исключение при закрытии или аварийном обрыве AMQP-соединения (`Connection.Close`).
 export
-class connection_closed_error : public amqp_error {
+class connection_closed_error : public error {
 public:
-  using amqp_error::amqp_error;
+  using error::error;
 };
 
 
 /// @brief Исключение при закрытии логического AMQP-канала брокером или клиентом (`Channel.Close`).
 export
-class channel_closed_error : public amqp_error {
+class channel_closed_error : public error {
 public:
-  using amqp_error::amqp_error;
+  using error::error;
 };
 
 

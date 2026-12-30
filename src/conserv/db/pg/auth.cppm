@@ -21,7 +21,7 @@ public:
   std::string process_server_first(std::string_view server_first);
 
   /// @brief Проверяет подпись сервера `v=...` в `server-final-message`.
-  /// @throws conserv::db::database_error Если подпись сервера не совпадает или сервер вернул ошибку `e=...`.
+  /// @throws conserv::db::error Если подпись сервера не совпадает или сервер вернул ошибку `e=...`.
   void verify_server_final(std::string_view server_final) const;
 
 private:

@@ -10,7 +10,7 @@ using conserv::awaitable;
 using conserv::event_loop;
 using conserv::uuid;
 using conserv::db::constraint_error;
-using conserv::db::database_error;
+using conserv::db::error;
 using conserv::db::sqlite::connection;
 using conserv::db::sqlite::connection_config;
 using conserv::db::sqlite::pool;
@@ -144,7 +144,7 @@ TEST(sqlite_test, throws_constraint_error_on_unique_or_foreign_key_violation) {
 
     EXPECT_THROW(
       co_await db.execute("SELECT * FROM non_existent_table;"),
-      database_error
+      error
     );
   }());
 }
